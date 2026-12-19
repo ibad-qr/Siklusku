@@ -1,8 +1,8 @@
-/* Siklusku Service Worker v1.6.1 — offline-first app shell (root paths)
+/* Siklusku Service Worker v1.6.2 — offline-first app shell (root paths)
    logo.webp & qris.webp sengaja TIDAK diprecache: kalau salah satu belum
    diunggah, precache bisa gagal total. Keduanya otomatis masuk cache
    runtime (stale-while-revalidate) saat pertama kali ditampilkan. */
-const VERSION = 'siklusku-v1.6.1';
+const VERSION = 'siklusku-v1.6.2';
 const SHELL = VERSION + '-shell';
 const RT = VERSION + '-rt';
 const PRECACHE = [
