@@ -17,7 +17,7 @@
   <rect width="1200" height="630" fill="url(#bg)"/>
   <circle cx="1010" cy="120" r="300" fill="url(#glow)"/>
   <circle cx="150" cy="600" r="260" fill="#2CC7B2" opacity=".18"/>
-  <g transform="translate(150 315)">
+  <g transform="translate(150 300)">
     <rect x="-96" y="-96" width="192" height="192" rx="44" fill="url(#mark)"/>
     <g fill="#FFFFFF" opacity=".96">
       <ellipse cx="0" cy="-39" rx="21" ry="34"/>
@@ -31,17 +31,19 @@
     <path d="M0,-12 C7,-3 10,2 10,7 a10,10 0 1 1 -20,0 C-10,2 -7,-3 0,-12 Z" fill="#FFE3EE"/>
   </g>
   <g font-family="Plus Jakarta Sans, Segoe UI, Helvetica, Arial, sans-serif" fill="#FFFFFF">
-    <text x="290" y="250" font-size="86" font-weight="800" letter-spacing="-2">Siklusku</text>
-    <text x="292" y="312" font-size="34" font-weight="600" fill="#FFD3E4">Pahami siklusmu, rawat dirimu 🌸</text>
-    <text x="292" y="372" font-size="25" font-weight="500" fill="#F7E9F1" opacity=".92">Prediksi haid • masa subur &amp; ovulasi • gejala &amp; mood</text>
-    <text x="292" y="410" font-size="25" font-weight="500" fill="#F7E9F1" opacity=".92">Kalender Hijriah • hari penting buatanmu sendiri</text>
+    <text x="290" y="238" font-size="86" font-weight="800" letter-spacing="-2">Siklusku</text>
+    <text x="292" y="300" font-size="34" font-weight="600" fill="#FFD3E4">Pahami siklusmu, rawat dirimu 🌸</text>
+    <text x="292" y="360" font-size="25" font-weight="500" fill="#F7E9F1" opacity=".92">Prediksi haid • masa subur &amp; ovulasi • gejala &amp; mood</text>
+    <text x="292" y="398" font-size="25" font-weight="500" fill="#F7E9F1" opacity=".92">Hari penting &amp; ulang tahun buatanmu sendiri</text>
     <g font-size="22" font-weight="700">
-      <rect x="292" y="452" width="196" height="48" rx="24" fill="#FFFFFF" opacity=".16"/>
-      <text x="316" y="483" fill="#FFFFFF">100% privat</text>
-      <rect x="504" y="452" width="164" height="48" rx="24" fill="#FFFFFF" opacity=".16"/>
-      <text x="528" y="483" fill="#FFFFFF">Offline</text>
-      <rect x="684" y="452" width="230" height="48" rx="24" fill="#FFFFFF" opacity=".16"/>
-      <text x="708" y="483" fill="#FFFFFF">Pasang di HP</text>
+      <rect x="292" y="440" width="196" height="48" rx="24" fill="#FFFFFF" opacity=".16"/>
+      <text x="316" y="471" fill="#FFFFFF">100% privat</text>
+      <rect x="504" y="440" width="164" height="48" rx="24" fill="#FFFFFF" opacity=".16"/>
+      <text x="528" y="471" fill="#FFFFFF">Offline</text>
+      <rect x="684" y="440" width="230" height="48" rx="24" fill="#FFFFFF" opacity=".16"/>
+      <text x="708" y="471" fill="#FFFFFF">Pasang di HP</text>
     </g>
+    <text x="292" y="556" font-size="21" font-weight="700" fill="#FFD3E4">IBDIGITAL ID</text>
+    <text x="292" y="584" font-size="19" font-weight="500" fill="#F7E9F1" opacity=".8">www.ibdigital.web.id</text>
   </g>
 </svg>
