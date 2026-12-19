@@ -331,7 +331,7 @@ html.discreet [data-priv].peek{filter:none}
 .day{position:relative;height:var(--day-h);min-width:0;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:2px 1px;overflow:hidden;background:var(--surface2);border:1.5px solid transparent;transition:background .2s,border-color .2s,transform .12s;color:var(--ink)}
 .day:active{transform:scale(.94)}
 @media (hover:hover){.day:hover{border-color:var(--line2);background:var(--overlay)}}
-.day .dnum{font-weight:800;font-size:clamp(.85rem,3vw,1rem);line-height:1.05;flex:none}
+.day .dnum{font-weight:800;font-size:clamp(.85rem,3vw,1rem);line-height:1;flex:none;display:grid;place-items:center;min-width:22px;height:22px;padding:0 5px;border-radius:99px}
 .day .dots{height:8px;display:flex;gap:2px;align-items:center;justify-content:center;flex:none;max-width:100%}
 .day .dots i{width:4.5px;height:4.5px;border-radius:50%;flex:none}
 .day .dots i.n{background:var(--amber)}
@@ -343,8 +343,14 @@ html.discreet [data-priv].peek{filter:none}
 .day.act{background:var(--grad-brand);border-color:transparent;color:#fff;box-shadow:0 1px 6px rgba(176,36,95,.22)}
 .day.act .dots i{background:#fff!important}
 .day.act .dots .o{color:#fff}
-.day.today{outline:2px solid var(--amber);outline-offset:1px}
+.day.today .dnum{background:var(--amber);color:#2A1122;box-shadow:0 2px 8px rgba(232,147,12,.45)}
+.day.today:not(.act):not(.pred):not(.fert){background:var(--amber-soft);border-color:color-mix(in srgb,var(--amber) 45%,transparent)}
 .day.sel{outline:2px solid var(--violet);outline-offset:1px}
+.cal-key{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;padding-top:10px;border-top:1px dashed var(--line);font-size:.72rem;font-weight:700;color:var(--ink2)}
+.cal-key .ck{display:inline-flex;align-items:center;gap:7px}
+.cal-key .ck i{flex:none;font-style:normal}
+.cal-key .ck-today{width:20px;height:20px;border-radius:99px;background:var(--amber);box-shadow:0 2px 6px rgba(232,147,12,.4)}
+.cal-key .ck-sel{width:18px;height:18px;border-radius:6px;background:var(--surface2);outline:2px solid var(--violet);outline-offset:1px}
 .cal-hint{margin-top:12px;text-align:center;line-height:1.45}
 .cal-legend{margin-top:14px}
 .legend-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
