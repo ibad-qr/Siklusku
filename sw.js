@@ -1,5 +1,8 @@
-/* Siklusku Service Worker — offline-first app shell (root paths) */
-const VERSION = 'siklusku-v1.6.0';
+/* Siklusku Service Worker v1.6.1 — offline-first app shell (root paths)
+   logo.webp & qris.webp sengaja TIDAK diprecache: kalau salah satu belum
+   diunggah, precache bisa gagal total. Keduanya otomatis masuk cache
+   runtime (stale-while-revalidate) saat pertama kali ditampilkan. */
+const VERSION = 'siklusku-v1.6.1';
 const SHELL = VERSION + '-shell';
 const RT = VERSION + '-rt';
 const PRECACHE = [
@@ -49,7 +52,7 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // Aset same-origin (termasuk QRIS) & font Google: stale-while-revalidate
+  // Aset same-origin (termasuk logo.webp & qris.webp) + font Google
   const isFont = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
   if (url.origin === self.location.origin || isFont) {
     e.respondWith(
