@@ -1,8 +1,9 @@
 /* ============================================================
-   SIKLUSKU — application logic (vanilla JS, no dependencies)
+   SIKLUSKU — application logic (root: app.js, vanilla JS)
    • Data awal = riwayat haid nyata 31 Jul – 10 Des 2026
    • Tips self-care = rotasi harian otomatis (31 tips)
-   • Kunci PIN aktif sejak awal dengan PIN DEFAULT 1234
+   • Kunci PIN default 1234 (info hanya saat masih default)
+   • Hari Penting: kategori + CRUD penuh oleh pengguna
    ============================================================ */
 (function(){'use strict';
 
@@ -39,7 +40,18 @@ const LOGO='<img src="icon.svg" alt="" class="wel-logo">';
 const DEFAULT_PIN='1234';
 const WEAK_PINS=['0000','1111','2222','1234','4321','1212'];
 const pinIsDefault=()=>!!S.pinIsDefault;
-const pinLabel=()=>S.pinEnabled?(pinIsDefault()?'PIN default '+DEFAULT_PIN:'PIN pribadi'):'nonaktif';
+
+/* ================= KATEGORI HARI PENTING ================= */
+const EVENT_CATS=[
+ {id:'birthday',   label:'Ulang Tahun',   em:'🎂', color:'var(--magenta)', soft:'var(--magenta-soft)'},
+ {id:'anniversary',label:'Hari Spesial',  em:'💞', color:'var(--rose)',    soft:'var(--rose-soft)'},
+ {id:'holiday',    label:'Libur Nasional',em:'🇮🇩', color:'var(--red)',     soft:'var(--red-soft)'},
+ {id:'religious',  label:'Keagamaan',     em:'🕌', color:'var(--teal)',    soft:'var(--teal-soft)'},
+ {id:'medical',    label:'Jadwal Medis',  em:'🩺', color:'var(--blue)',    soft:'var(--blue-soft)'},
+ {id:'personal',   label:'Pribadi',       em:'⭐', color:'var(--violet)',  soft:'var(--violet-soft)'}
+];
+const catOf=id=>EVENT_CATS.find(c=>c.id===id)||EVENT_CATS[EVENT_CATS.length-1];
+const catIdx=id=>{const i=EVENT_CATS.findIndex(c=>c.id===id);return i<0?99:i};
 
 /* ================= HIJRI ================= */
 const HIJRI=(function(){try{
@@ -78,13 +90,13 @@ const PHASES={
  Luteal:{em:'🌙',color:'var(--amber)',bg:'var(--amber-soft)',desc:'Tubuh bersiap untuk siklus berikutnya. Perhatikan mood, pilih aktivitas yang menenangkan.'}};
 const DEFAULTS={name:'',avatar:'🌸',theme:'system',fontSize:'m',hijri:true,reduceMotion:false,haptics:true,weekStart:0,discreet:false,mode:'track',autoCycle:true,cycleLen:25,periodLen:8,luteal:14,showPredict:true,showFertile:true,notifPeriod:false,notifOvu:false,remindDays:2,pinEnabled:true,pinIsDefault:true,pinHash:null,pinSalt:null,pinAlgo:null,symOrder:SYMS.map(s=>s[0]),lastNotifP:'',lastNotifO:'',lastSaved:0};
 const KEY='siklusku:v1', UIKEY='siklusku:ui';
-const DEF_UI={view:'home',legend:{act:true,pred:true,fert:true,ovu:true,note:true,evt:true},hist:{q:'',sort:'new',filter:'all'},views:[],installDismissed:false,guideDismissed:false,pinNoticeDismissed:false};
+const DEF_UI={view:'home',legend:{act:true,pred:true,fert:true,ovu:true,note:true,evt:true},hist:{q:'',sort:'new',filter:'all'},evt:{q:'',cat:'all',sort:'soon'},views:[],installDismissed:false,guideDismissed:false,pinNoticeDismissed:false};
 
 /* ================= STATE ================= */
 let S={...DEFAULTS}, DATA={periods:[],notes:{},events:[]}, UI=JSON.parse(JSON.stringify(DEF_UI)), ONBOARDED=true, C=null;
 const TMP={queue:[]};
 
-/* ---- DATA AWAL NYATA (dari kalender pengguna, Agu–Des 2026) ---- */
+/* ---- DATA AWAL NYATA ---- */
 function seedPeriods(){return[
  {id:uid(),start:'2026-07-31',end:'2026-08-06'},
  {id:uid(),start:'2026-08-24',end:'2026-08-31'},
@@ -93,10 +105,10 @@ function seedPeriods(){return[
  {id:uid(),start:'2026-11-05',end:'2026-11-12'},
  {id:uid(),start:'2026-12-02',end:'2026-12-10'}]}
 function seedEvents(){return[
- {date:'2026-08-17',title:'Hari Proklamasi Kemerdekaan RI',type:'holiday',annual:true},
- {date:'2026-08-25',title:'Maulid Nabi Muhammad SAW',type:'holiday',annual:false},
- {date:'2026-10-09',title:'Ulang Tahun',type:'birthday',annual:true},
- {date:'2026-10-10',title:'Happy Birthday',type:'birthday',annual:true}]}
+ {id:uid(),date:'2026-08-17',title:'Hari Proklamasi Kemerdekaan RI',cat:'holiday',annual:true,note:'Libur nasional 🇮🇩'},
+ {id:uid(),date:'2026-08-25',title:'Maulid Nabi Muhammad SAW',cat:'religious',annual:false,note:''},
+ {id:uid(),date:'2026-10-09',title:'Ulang Tahun',cat:'birthday',annual:true,note:''},
+ {id:uid(),date:'2026-10-10',title:'Happy Birthday',cat:'birthday',annual:true,note:''}]}
 function seedNotes(){const t=Date.now();const N=(flow,moods,syms,text)=>({flow,moods,syms,text:text||'',updatedAt:t});return{
  '2026-07-31':N(1,['Sensitif'],['Kram perut'],'Hari pertama, flek ringan sore hari.'),
  '2026-08-01':N(2,['Lelah'],['Kram perut','Punggung pegal']),
@@ -135,13 +147,21 @@ function seedNotes(){const t=Date.now();const N=(flow,moods,syms,text)=>({flow,m
 
 function sanitizePeriods(arr){const out=[];(Array.isArray(arr)?arr:[]).forEach(p=>{if(!p||!isDateStr(p.start))return;const s=d2n(p.start);if(s>TODAY)return;let e=(p.end&&isDateStr(p.end))?p.end:null;if(e&&(d2n(e)<s||d2n(e)>TODAY||d2n(e)-s+1>14))e=null;out.push({id:typeof p.id==='string'?p.id:uid(),start:p.start,end:e})});out.sort((a,b)=>d2n(a.start)-d2n(b.start));return out}
 function sanitizeNotes(o){const out={};if(o&&typeof o==='object'){for(const k in o){if(!isDateStr(k)||d2n(k)>TODAY)continue;const v=o[k]||{};out[k]={flow:clamp(parseInt(v.flow)||0,0,3),moods:(Array.isArray(v.moods)?v.moods:[]).filter(m=>MOODS.some(x=>x[0]===m)),syms:(Array.isArray(v.syms)?v.syms:[]).filter(s=>SYMS.some(x=>x[0]===s)),text:String(v.text||'').slice(0,280),updatedAt:+v.updatedAt||Date.now()}}}return out}
-function sanitizeEvents(arr){const out=[];(Array.isArray(arr)?arr:[]).forEach(e=>{if(!e||!isDateStr(e.date))return;const t=String(e.title||'').trim().slice(0,60);if(!t)return;out.push({date:e.date,title:t,type:e.type==='birthday'?'birthday':'holiday',annual:!!e.annual})});return out}
+function sanitizeEvents(arr){const out=[],seen=new Set();
+ (Array.isArray(arr)?arr:[]).forEach(e=>{
+  if(!e||!isDateStr(e.date))return;
+  const y=parts(d2n(e.date)).y;if(y<1900||y>2100)return;
+  const t=String(e.title||'').trim().replace(/\s+/g,' ').slice(0,60);if(!t)return;
+  let cat=String(e.cat||'');
+  if(!EVENT_CATS.some(c=>c.id===cat))cat=e.type==='birthday'?'birthday':(e.type==='holiday'?'holiday':'personal');
+  const key=t.toLowerCase()+'|'+e.date;if(seen.has(key))return;seen.add(key);
+  out.push({id:typeof e.id==='string'?e.id:uid(),date:e.date,title:t,cat,annual:!!e.annual,note:String(e.note||'').slice(0,140)});
+ });
+ return out}
 function load(){try{const raw=localStorage.getItem(KEY);
  if(raw){const j=JSON.parse(raw);S={...DEFAULTS,...(j.settings||{})};
   S.symOrder=Array.isArray(S.symOrder)&&S.symOrder.length?S.symOrder.filter(x=>SYMS.some(s=>s[0]===x)):DEFAULTS.symOrder.slice();
   SYMS.forEach(s=>{if(!S.symOrder.includes(s[0]))S.symOrder.push(s[0])});
-  /* migrasi: versi lama belum punya pinIsDefault → aktifkan kunci dengan PIN default,
-     kecuali pengguna sudah punya PIN pribadi (hash tersimpan). */
   if(!j.settings||j.settings.pinIsDefault===undefined){S.pinIsDefault=!S.pinHash;S.pinEnabled=true}
   S.pinEnabled=!!S.pinEnabled;S.pinIsDefault=!!S.pinIsDefault;
   if(S.pinIsDefault){S.pinHash=null;S.pinSalt=null;S.pinAlgo=null}
@@ -150,24 +170,42 @@ function load(){try{const raw=localStorage.getItem(KEY);
   ONBOARDED=j.onboarded!==false;
  }else{DATA.periods=seedPeriods();DATA.notes=seedNotes();DATA.events=seedEvents();ONBOARDED=false;persist()}}
  catch(e){DATA.periods=seedPeriods();DATA.notes=seedNotes();DATA.events=seedEvents();ONBOARDED=false}
- try{const u=localStorage.getItem(UIKEY);if(u){const j=JSON.parse(u);UI={...DEF_UI,...j,legend:{...DEF_UI.legend,...(j.legend||{})},hist:{...DEF_UI.hist,...(j.hist||{})},views:Array.isArray(j.views)?j.views.slice(0,4):[]};delete UI.tip}}catch(e){}}
+ try{const u=localStorage.getItem(UIKEY);if(u){const j=JSON.parse(u);
+  UI={...DEF_UI,...j,legend:{...DEF_UI.legend,...(j.legend||{})},hist:{...DEF_UI.hist,...(j.hist||{})},evt:{...DEF_UI.evt,...(j.evt||{})},views:Array.isArray(j.views)?j.views.slice(0,4):[]};
+  delete UI.tip;
+  if(UI.evt.cat!=='all'&&!EVENT_CATS.some(c=>c.id===UI.evt.cat))UI.evt.cat='all';
+  if(!['soon','az','cat'].includes(UI.evt.sort))UI.evt.sort='soon';
+ }}catch(e){}}
 function persist(){S.lastSaved=Date.now();try{localStorage.setItem(KEY,JSON.stringify({app:'siklusku',version:1,onboarded:ONBOARDED,settings:S,periods:DATA.periods,notes:DATA.notes,events:DATA.events}))}catch(e){toast('Penyimpanan penuh — ekspor lalu hapus data lama.','err')}updateDataMeta()}
 const persistUI=debounce(()=>{try{localStorage.setItem(UIKEY,JSON.stringify(UI))}catch(e){}},150);
 const snap=()=>JSON.parse(JSON.stringify({periods:DATA.periods,notes:DATA.notes,events:DATA.events}));
 function restore(s){DATA.periods=s.periods;DATA.notes=s.notes;DATA.events=s.events||DATA.events;persist();renderAll()}
-function undoable(msg,fn){const before=snap();fn();persist();renderAll();vibrate();toast(msg,'ok',{label:'Urungkan',cb:()=>{restore(before);toast('Dikembalikan ✓','ok')}})}
-/* aksi yang harus menunggu layar kunci dibuka */
+function undoable(msg,fn,after){const before=snap();fn();persist();renderAll();vibrate();if(after)after();
+ toast(msg,'ok',{label:'Urungkan',cb:()=>{restore(before);if(after)after();toast('Dikembalikan ✓','ok')}})}
 function afterUnlock(fn){if(S.pinEnabled&&isLocked())TMP.queue.push(fn);else setTimeout(fn,60)}
-function runQueue(){const q=TMP.queue.splice(0);q.forEach((fn,i)=>setTimeout(fn,120+i*260))}
+function runQueue(){const q=TMP.queue.splice(0);q.forEach((fn,i)=>setTimeout(fn,120+i*280))}
 
-/* ================= EVENTS ================= */
+/* ================= HARI PENTING: HELPERS ================= */
 function eventsOn(n){const p=parts(n);const md=String(p.m+1).padStart(2,'0')+'-'+String(p.d).padStart(2,'0');const ds=n2d(n);
- return DATA.events.filter(ev=>ev.annual?ev.date.slice(5)===md:ev.date===ds)}
-const evtEmoji=ev=>ev.type==='birthday'?'🎂':(ev.title.toLowerCase().includes('maulid')?'🕌':'🇮🇩');
+ return DATA.events.filter(ev=>ev.annual?ev.date.slice(5)===md:ev.date===ds).sort((a,b)=>catIdx(a.cat)-catIdx(b.cat))}
+function nextOcc(ev){if(!ev.annual)return d2n(ev.date);
+ const md=ev.date.slice(5);const y=parts(TODAY).y;
+ let n=d2n(y+'-'+md);if(isNaN(n))return d2n(ev.date);
+ if(n<TODAY)n=d2n((y+1)+'-'+md);
+ return n}
+function upcomingEvents(limit){const out=[];for(let i=0;i<90&&out.length<limit;i++){const n=TODAY+i;eventsOn(n).forEach(e=>{if(out.length<limit)out.push({n,e})})}return out}
+function monthEvents(y,m){const out=[];const days=new Date(Date.UTC(y,m+1,0)).getUTCDate();
+ for(let d=1;d<=days;d++){const n=Date.UTC(y,m,d)/DAYMS;eventsOn(n).forEach(e=>out.push({n,e}))}
+ return out}
+function evtFiltered(){let arr=DATA.events.slice();
+ const f=UI.evt.cat,q=UI.evt.q.trim().toLowerCase();
+ if(f!=='all')arr=arr.filter(e=>e.cat===f);
+ if(q)arr=arr.filter(e=>{const c=catOf(e.cat);const hay=(e.title+' '+e.note+' '+c.label+' '+fmtMed(d2n(e.date))+' '+MO[parts(d2n(e.date)).m]+' '+parts(d2n(e.date)).y).toLowerCase();return hay.includes(q)});
+ const s=UI.evt.sort;
+ arr.sort((a,b)=>s==='az'?a.title.localeCompare(b.title,'id'):s==='cat'?(catIdx(a.cat)-catIdx(b.cat))||(nextOcc(a)-nextOcc(b)):nextOcc(a)-nextOcc(b));
+ return arr}
 
-/* ================= TIPS HARIAN =================
-   Rotasi deterministik: indeks = hari-dalam-tahun % 31.
-   Berganti sendiri setiap pergantian hari, sama sepanjang hari itu. */
+/* ================= TIPS HARIAN ================= */
 function tipOfDay(){const n=new Date();
  const doy=Math.round((Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())-Date.UTC(n.getFullYear(),0,1))/DAYMS);
  return ((doy%TIPS.length)+TIPS.length)%TIPS.length;}
@@ -217,7 +255,7 @@ function monthMarks(y,m){const first=Date.UTC(y,m,1)/DAYMS;const off=(parts(firs
  if(C.pred&&S.showPredict){for(let j=0;j<5;j++){const st=C.pred.next+j*avg;for(let n=st;n<=st+ap-1;n++)put(n,'pred');
   if(S.showFertile&&j>0){const ov=st+avg-lut;put(ov,'ovu');for(let n=ov-5;n<=ov+1;n++)put(n,'fert')}}}
  for(const k in DATA.notes){const n=d2n(k);if(n>=gStart&&n<gStart+42)(map[n]=map[n]||{}).note=true}
- for(let i=0;i<42;i++){const n=gStart+i;if(eventsOn(n).length)(map[n]=map[n]||{}).evt=true}
+ for(let i=0;i<42;i++){const n=gStart+i;const evs=eventsOn(n);if(evs.length){(map[n]=map[n]||{}).evt=evs.map(e=>e.cat)}}
  return{gStart,map}}
 
 /* ================= PREFS ================= */
@@ -244,12 +282,14 @@ function toast(msg,type,action,dur){type=type||'ok';dur=dur||(action?8000:4200);
 
 /* ================= SHEETS ================= */
 let lastFocus=null;
-function openSheet(html,opts){opts=opts||{};const root=$('#sheetRoot');lastFocus=document.activeElement;
- root.innerHTML='<div class="scrim" data-action="sheet-close"></div><div class="sheet'+(opts.drawer?' drawer':'')+'" role="dialog" aria-modal="true">'+(opts.drawer?'':'<div class="sheet-handle"></div>')+html+'</div>';
+function openSheet(html,opts){opts=opts||{};const root=$('#sheetRoot');
+ if(!root.classList.contains('open'))lastFocus=document.activeElement;
+ root.innerHTML='<div class="scrim" data-action="sheet-close"></div><div class="sheet'+(opts.drawer?' drawer':'')+(opts.wide?' wide':'')+'" role="dialog" aria-modal="true">'+(opts.drawer?'':'<div class="sheet-handle"></div>')+html+'</div>';
  root.classList.remove('closing');root.classList.add('open');document.documentElement.classList.add('sheet-open');
  const f=root.querySelector('[autofocus]')||root.querySelector('.btn-icon[data-action="sheet-close"]');if(f)setTimeout(()=>f.focus(),60);}
 function closeSheet(){const root=$('#sheetRoot');if(!root.classList.contains('open'))return;
  if(TMP.pinMode){TMP.pinMode=null;const sw=$('#swPin');if(sw)sw.checked=S.pinEnabled}
+ TMP.mgrOpen=false;TMP.evtFromMgr=false;
  root.classList.add('closing');document.documentElement.classList.remove('sheet-open');
  setTimeout(()=>{root.classList.remove('open','closing');root.innerHTML='';if(lastFocus&&lastFocus.focus)try{lastFocus.focus()}catch(e){}},200);}
 const sheetHead=(title,sub)=>'<div class="sheet-head"><div class="t"><h2>'+title+'</h2>'+(sub?'<div class="sub">'+sub+'</div>':'')+'</div><button class="btn-icon" data-action="sheet-close" aria-label="Tutup">'+ic('x')+'</button></div>';
@@ -274,8 +314,8 @@ function ringSVG(){const avg=C.avgCycle,ap=clamp(C.avgPeriod,1,avg-4),lut=S.lute
  seg(0,ap,'var(--rose)')+seg(ap,fS-1,'var(--peach)',.8)+seg(fS-1,fE,'var(--teal)',.85)+seg(fE,avg,'var(--amber)',.6)+
  '</g><circle class="ring-dot" cx="'+dx+'" cy="'+dy+'" r="9" fill="'+(late?'var(--amber)':'var(--rose-deep)')+'" stroke="var(--overlay)" stroke-width="3.5"/></svg>';}
 function weekStrip(){const marks={};C.ps.forEach(p=>{for(let n=d2n(p.start);n<=pEndN(p);n++)marks[n]=1});
- let h='';for(let n=TODAY-3;n<=TODAY+3;n++){const p=parts(n);const note=DATA.notes[n2d(n)];const ev=eventsOn(n).length;
- h+='<button class="wd'+(n===TODAY?' today':'')+(marks[n]?' act':'')+'" data-action="open-note" data-date="'+n+'" aria-label="'+fmtFull(n)+'"><span class="w">'+DW[p.w]+'</span><span class="n">'+p.d+'</span><span class="m">'+(marks[n]?'<i style="background:var(--rose)"></i>':'')+(note?'<i style="background:var(--amber)"></i>':'')+(ev?'<i style="background:var(--green)"></i>':'')+'</span></button>'}
+ let h='';for(let n=TODAY-3;n<=TODAY+3;n++){const p=parts(n);const note=DATA.notes[n2d(n)];const evs=eventsOn(n);
+ h+='<button class="wd'+(n===TODAY?' today':'')+(marks[n]?' act':'')+'" data-action="open-note" data-date="'+n+'" aria-label="'+esc(fmtFull(n)+(evs.length?', '+evs[0].title:''))+'"><span class="w">'+DW[p.w]+'</span><span class="n">'+p.d+'</span><span class="m">'+(marks[n]?'<i style="background:var(--rose)"></i>':'')+(note?'<i style="background:var(--amber)"></i>':'')+(evs.length?'<i style="background:'+catOf(evs[0].cat).color+'"></i>':'')+'</span></button>'}
  return h;}
 function predCards(){if(!S.showPredict&&!S.showFertile)return'';
  if(!C.pred)return '<div class="card"><div class="empty-mini">'+ic('spark')+'Prediksi muncul setelah periode pertamamu dicatat.</div></div>';
@@ -297,7 +337,7 @@ function guideCard(){return '<div class="card guide"><button class="btn-icon gui
  '<div class="guide-steps">'+
  '<div class="gstep"><span class="num">1</span><div><b>Catat hari pertama haid</b><span>Lewat tombol “Catat Haid Hari Ini” atau Tambah Periode untuk tanggal lampau.</span></div></div>'+
  '<div class="gstep"><span class="num">2</span><div><b>Lihat fase & prediksi</b><span>Beranda otomatis menghitung hari siklus, haid berikutnya & masa subur.</span></div></div>'+
- '<div class="gstep"><span class="num">3</span><div><b>Catat gejala & mood</b><span>Ketuk tanggal di kalender atau tombol “Catat Gejala”. Polamu muncul di Analitik.</span></div></div>'+
+ '<div class="gstep"><span class="num">3</span><div><b>Catat gejala & hari penting</b><span>Ketuk tanggal di kalender untuk catatan harian, atau tambah ulang tahun & jadwal medis.</span></div></div>'+
  '</div><button class="btn soft sm" data-action="help">'+ic('info','sm')+'Panduan Lengkap</button></div>';}
 function pinNotice(){if(!(S.pinEnabled&&pinIsDefault())||UI.pinNoticeDismissed)return'';
  return '<div class="banner warn">'+ic('key')+'<span class="grow">Kunci PIN masih <span class="code">1234</span> (default). Ganti dengan PIN pribadi supaya catatanmu benar-benar privat.</span><button class="btn primary sm" data-action="pin-change">Ganti PIN</button><button class="btn-icon" data-action="pin-notice-dismiss" aria-label="Tutup info">'+ic('x','sm')+'</button></div>';}
@@ -316,17 +356,19 @@ function tipsCard(){const ti=tipOfDay(),tip=TIPS[ti];
 function renderHome(){const w=$('#homeWrap');
  const disc=S.discreet?'<span class="priv-hint">'+ic('eyeOff','sm')+'Mode privat — ketuk angka untuk mengintip</span>':'';
  const hj=(HIJRI&&S.hijri)?'<span class="hijri-pill">🌙 '+hijriFull(TODAY)+'</span>':'';
+ const te=eventsOn(TODAY);
+ const ep=te.length?'<button class="evt-pill" data-action="evt-edit" data-id="'+te[0].id+'" style="background:'+catOf(te[0].cat).soft+';color:'+catOf(te[0].cat).color+'">'+catOf(te[0].cat).em+' '+esc(te[0].title)+(te.length>1?' +'+(te.length-1):'')+'</button>':'';
  let top='';
  if(canInstall()&&!UI.installDismissed)top+='<div class="banner violet install-banner">'+ic('phone')+'<span class="grow">Pasang Siklusku — cepat, layar penuh & offline 📲</span><button class="btn primary sm" data-action="install">Pasang</button><button class="btn-icon" data-action="install-dismiss" aria-label="Tutup">'+ic('x','sm')+'</button></div>';
  top+=pinNotice();
  top+=statusBanner();
  if(!UI.guideDismissed)top+=guideCard();
  let hero;
- if(!C.count){hero='<div class="card hero"><div class="hero-top"><span class="eyebrow">'+fmtFull(TODAY)+'</span>'+hj+'</div><div class="greet">'+greeting()+'</div><div class="empty"><div class="fl">🌸</div><b>Mulai kenali siklusmu</b><p>Catat hari pertama haid terakhirmu — prediksi, masa subur & analitik akan langsung hidup.</p><button class="btn primary" data-action="add-period">'+ic('plus','sm')+'Catat Haid Pertamamu</button></div></div>';}
+ if(!C.count){hero='<div class="card hero"><div class="hero-top"><span class="eyebrow">'+fmtFull(TODAY)+'</span>'+hj+ep+'</div><div class="greet">'+greeting()+'</div><div class="empty"><div class="fl">🌸</div><b>Mulai kenali siklusmu</b><p>Catat hari pertama haid terakhirmu — prediksi, masa subur & analitik akan langsung hidup.</p><button class="btn primary" data-action="add-period">'+ic('plus','sm')+'Catat Haid Pertamamu</button></div></div>';}
  else{const ph=C.phase;
   const btnLabel=C.coversToday?('Haid Hari ke-'+pDur(C.coversToday)+' • Catat Aliran'):'Catat Haid Hari Ini';
   const track=[['Menstruasi','🌸'],['Folikuler','🌱'],['Ovulasi','✨'],['Luteal','🌙']].map(([k,e])=>{const cur=ph.key===k||(k==='Folikuler'&&ph.key==='Masa Subur');const col=PHASES[k].color;return '<div class="phase-step'+(cur?' cur':'')+'" style="'+(cur?'color:'+col:'')+'"><span class="em">'+e+'</span>'+k+'</div>'}).join('');
-  hero='<div class="card hero"><div class="hero-top"><span class="eyebrow">'+fmtFull(TODAY)+'</span>'+hj+disc+'</div><div class="greet">'+greeting()+'</div>'+
+  hero='<div class="card hero"><div class="hero-top"><span class="eyebrow">'+fmtFull(TODAY)+'</span>'+hj+ep+disc+'</div><div class="greet">'+greeting()+'</div>'+
   '<div class="hero-body"><div class="ring-wrap">'+ringSVG()+'<div class="ring-center"><span class="l">Hari</span><span class="d" data-priv>'+C.dayInCycle+'</span><span class="of">dari ±'+C.avgCycle+' hari</span></div></div>'+
   '<div class="hero-info"><span class="phase-pill" style="background:'+ph.bg+';color:'+ph.color+'">'+ph.em+' Fase '+ph.key+'</span><p class="phase-desc">'+ph.desc+'</p>'+
   '<div class="hero-cta"><button class="btn primary" data-action="log-today">'+ic('drop','sm')+btnLabel+'</button><button class="btn ghost" data-action="open-note" data-date="'+TODAY+'">'+ic('note','sm')+'Catat Gejala</button></div></div></div>'+
@@ -340,22 +382,27 @@ function renderCalendar(dir){$('#calTitle').textContent=MO[calM]+' '+calY;
  $('#calWeek').innerHTML=Array.from({length:7},(_,i)=>'<span>'+DW[(i+S.weekStart)%7]+'</span>').join('');
  const{gStart,map}=monthMarks(calY,calM);const L=UI.legend;const useH=HIJRI&&S.hijri;let h='';
  for(let i=0;i<42;i++){const n=gStart+i,p=parts(n);const mk=map[n]||{};
+  const isAct=L.act&&mk.act, isPred=!isAct&&L.pred&&mk.pred;
+  const showOvu=L.ovu&&mk.ovu&&!isAct;
   const cls=['day'];if(p.m!==calM)cls.push('out');
-  if(L.act&&mk.act)cls.push('act');else if(L.pred&&mk.pred)cls.push('pred');
-  if(L.fert&&mk.fert&&!mk.act)cls.push('fert');
-  if(L.ovu&&mk.ovu&&!(L.act&&mk.act))cls.push('ovu');
+  if(isAct)cls.push('act');else if(isPred)cls.push('pred');
+  if(L.fert&&mk.fert&&!isAct)cls.push('fert');
+  if(showOvu)cls.push('ovu');
   if(n===TODAY)cls.push('today');if(n===selDay)cls.push('sel');
   const hh=useH?hijri(n):null;
   const evs=eventsOn(n);
+  const evDots=(L.evt&&mk.evt)?mk.evt.slice(0,2).map(c=>'<i style="background:'+catOf(c).color+'"></i>').join(''):'';
   const lbl=[fmtFull(n),hh?hijriFull(n):'',mk.act?'haid':'',mk.pred?'prediksi haid':'',mk.fert?'masa subur':'',mk.ovu?'ovulasi':'',mk.note?'ada catatan':'',evs.length?evs.map(e=>e.title).join(', '):''].filter(Boolean).join(', ');
-  h+='<button class="'+cls.join(' ')+'" data-action="cal-day" data-date="'+n+'" aria-label="'+esc(lbl)+'"><span class="dnum">'+p.d+'</span>'+(hh?'<span class="hnum">'+hh.d+'</span>':'')+
-  (L.ovu&&mk.ovu&&!(L.act&&mk.act)?'<span class="ovmark">✦</span>':'')+
-  '<span class="dots">'+(L.note&&mk.note?'<i class="n"></i>':'')+(L.evt&&mk.evt?'<i class="e"></i>':'')+'</span></button>';}
+  h+='<button class="'+cls.join(' ')+'" data-action="cal-day" data-date="'+n+'" aria-label="'+esc(lbl)+'">'+
+     '<span class="dnum">'+p.d+'</span>'+
+     (hh?'<span class="hnum">'+hh.d+'</span>':'')+
+     '<span class="dots">'+(showOvu?'<span class="o">✦</span>':'')+(L.note&&mk.note?'<i class="n"></i>':'')+evDots+'</span>'+
+     '</button>';}
  const g=$('#calGrid');g.innerHTML=h;
  if(dir){g.classList.remove('slide-l','slide-r');void g.offsetWidth;g.classList.add(dir>0?'slide-l':'slide-r')}
  $$('#legendRow .lg-chip').forEach(c=>{const k=c.dataset.key;const dis=(k==='pred'&&!S.showPredict)||((k==='fert'||k==='ovu')&&!S.showFertile);c.disabled=dis;c.setAttribute('aria-pressed',String(!!UI.legend[k]&&!dis));c.style.opacity=dis?.3:''});
  const hc=$('#hijriChip');hc.hidden=!HIJRI;hc.setAttribute('aria-pressed',String(!!S.hijri));
- renderCalSide();renderCalStats();}
+ renderCalSide();renderCalStats();renderEvtCard();}
 function renderCalSide(){const el=$('#calSide');const{map}=monthMarks(parts(selDay).y,parts(selDay).m);const mk=map[selDay]||{};const note=DATA.notes[n2d(selDay)];const cov=periodCovering(selDay);const future=selDay>TODAY;const evs=eventsOn(selDay);
  let badges='';if(mk.act)badges+='<span class="badge rose">'+ic('drop','sm')+'Haid'+(cov?' • hari ke-'+(selDay-d2n(cov.start)+1):'')+'</span>';
  if(mk.pred&&!mk.act)badges+='<span class="badge rose">Prediksi Haid</span>';
@@ -364,20 +411,104 @@ function renderCalSide(){const el=$('#calSide');const{map}=monthMarks(parts(selD
  if(future)badges+='<span class="badge gray">Belum terjadi</span>';
  if(!badges)badges='<span class="badge gray">Hari biasa</span>';
  const hh=(HIJRI&&S.hijri)?hijriFull(selDay):'';
- const evH=evs.map(e=>'<div class="evt-row"><span class="em">'+evtEmoji(e)+'</span><span>'+esc(e.title)+'</span></div>').join('');
- let noteH=note?'<div class="today-note"><span class="badge rose">'+FLOWS[note.flow]+'</span>'+note.moods.map(m=>{const e=MOODS.find(x=>x[0]===m);return '<span class="badge violet">'+(e?e[1]:'')+' '+esc(m)+'</span>'}).join('')+note.syms.slice(0,2).map(s=>'<span class="badge amber">'+esc(s)+'</span>').join('')+'</div>'+(note.text?'<p class="tiny" style="margin-top:8px;font-style:italic">“'+esc(note.text)+'”</p>':''):(future?'<p class="tiny">Catatan hanya bisa dibuat untuk hari ini atau sebelumnya.</p>':'<p class="tiny">Belum ada catatan di hari ini.</p>');
+ const evH=evs.length?'<div class="evt-list" style="margin-bottom:10px">'+evs.map(e=>{const c=catOf(e.cat);
+  return '<div class="evt-item" data-action="evt-edit" data-id="'+e.id+'" role="button" tabindex="0"><span class="ei-ic" style="background:'+c.soft+';color:'+c.color+'">'+c.em+'</span><div class="info"><div class="ei-t">'+esc(e.title)+'</div><div class="meta"><span class="badge" style="background:'+c.soft+';color:'+c.color+'">'+c.label+'</span>'+(e.annual?'<span class="badge gray">'+ic('repeat','sm')+'Tahunan</span>':'')+'</div>'+(e.note?'<div class="note">'+esc(e.note)+'</div>':'')+'</div><div class="acts">'+ic('chevR','sm')+'</div></div>'}).join('')+'</div>':'';
+ let noteH=note?'<div class="today-note"><span class="badge rose">'+FLOWS[note.flow]+'</span>'+note.moods.map(m=>{const e=MOODS.find(x=>x[0]===m);return '<span class="badge violet">'+(e?e[1]:'')+' '+esc(m)+'</span>'}).join('')+note.syms.slice(0,2).map(s=>'<span class="badge amber">'+esc(s)+'</span>').join('')+'</div>'+(note.text?'<p class="tiny" style="margin-top:8px;font-style:italic">“'+esc(note.text)+'”</p>':''):(future?'<p class="tiny">Catatan harian hanya untuk hari ini atau sebelumnya.</p>':'<p class="tiny">Belum ada catatan harian di tanggal ini.</p>');
  el.innerHTML='<div class="eyebrow" style="margin-bottom:4px">Hari Terpilih</div><div class="big">'+fmtFull(selDay)+'</div>'+(hh?'<div class="side-hijri">🌙 '+hh+'</div>':'')+'<div class="side-badges">'+badges+'</div>'+evH+noteH+
- (future?'':'<div class="side-actions"><button class="btn primary sm block" data-action="open-note" data-date="'+selDay+'">'+ic('note','sm')+'Buka Catatan Harian</button>'+
- (cov?'<button class="btn ghost sm block" data-action="hist-open" data-id="'+cov.id+'">'+ic('cal','sm')+'Kelola Periode Ini</button>':'<button class="btn soft sm block" data-action="mark-day" data-date="'+selDay+'">'+ic('drop','sm')+'Tandai Sebagai Haid</button>')+'</div>');}
-function renderCalStats(){const{gStart,map}=monthMarks(calY,calM);let act=0,notes=0,fert=0;const evList=[];
- for(let i=0;i<42;i++){const n=gStart+i;if(parts(n).m!==calM)continue;const mk=map[n]||{};if(mk.act)act++;if(mk.note)notes++;if(mk.fert&&!mk.act)fert++;
-  eventsOn(n).forEach(e=>evList.push({n,e}))}
- $('#calStats').innerHTML='<div class="mini-stat"><div class="v">'+act+' <small>hari</small></div><div class="k">Haid aktual</div></div><div class="mini-stat"><div class="v">'+notes+' <small>hari</small></div><div class="k">Ada catatan</div></div><div class="mini-stat"><div class="v">'+fert+' <small>hari</small></div><div class="k">Masa subur</div></div><div class="mini-stat"><div class="v">'+(C.count||'–')+'</div><div class="k">Total periode</div></div>';
- $('#calEvents').innerHTML=evList.length?'<div class="month-evts"><div class="me-title">Hari penting bulan ini</div>'+evList.map(x=>'<div class="me-row"><span class="dt">'+fmtShort(x.n)+'</span><span class="tt">'+evtEmoji(x.e)+' '+esc(x.e.title)+'</span></div>').join('')+'</div>':'';}
+ '<div class="side-actions">'+(future?'':'<button class="btn primary sm block" data-action="open-note" data-date="'+selDay+'">'+ic('note','sm')+'Buka Catatan Harian</button>')+
+ '<button class="btn ghost sm block" data-action="evt-add" data-date="'+selDay+'">'+ic('cake','sm')+'Tambah Hari Penting di Sini</button>'+
+ (cov?'<button class="btn ghost sm block" data-action="hist-open" data-id="'+cov.id+'">'+ic('cal','sm')+'Kelola Periode Ini</button>':(future?'':'<button class="btn soft sm block" data-action="mark-day" data-date="'+selDay+'">'+ic('drop','sm')+'Tandai Sebagai Haid</button>'))+'</div>';}
+function renderCalStats(){const{gStart,map}=monthMarks(calY,calM);let act=0,notes=0,fert=0;
+ for(let i=0;i<42;i++){const n=gStart+i;if(parts(n).m!==calM)continue;const mk=map[n]||{};if(mk.act)act++;if(mk.note)notes++;if(mk.fert&&!mk.act)fert++}
+ const evCt=monthEvents(calY,calM).length;
+ $('#calStats').innerHTML='<div class="mini-stat"><div class="v">'+act+' <small>hari</small></div><div class="k">Haid aktual</div></div><div class="mini-stat"><div class="v">'+notes+' <small>hari</small></div><div class="k">Ada catatan</div></div><div class="mini-stat"><div class="v">'+fert+' <small>hari</small></div><div class="k">Masa subur</div></div><div class="mini-stat"><div class="v">'+evCt+'</div><div class="k">Hari penting</div></div>';}
+function renderEvtCard(){const list=monthEvents(calY,calM);
+ const isCur=(calY===parts(TODAY).y&&calM===parts(TODAY).m);
+ const use=list.length?list:upcomingEvents(3);
+ const label=list.length?('Bulan '+MO[calM]):'Terdekat (90 hari)';
+ let h;
+ if(use.length){h='<div class="evt-count">'+label+' • '+use.length+' acara</div><div>'+use.slice(0,6).map(x=>{const c=catOf(x.e.cat);
+  return '<div class="evt-mini"><span class="em">'+c.em+'</span><span class="dt" style="color:'+c.color+'">'+fmtShort(x.n)+'</span><span class="tt">'+esc(x.e.title)+(x.e.annual?' <span class="tiny">• tahunan</span>':'')+'</span><button class="go" data-action="evt-edit" data-id="'+x.e.id+'" aria-label="Edit '+esc(x.e.title)+'">'+ic('edit','sm')+'</button></div>'}).join('')+(use.length>6?'<div class="tiny" style="margin-top:8px">+'+(use.length-6)+' lainnya — buka Kelola Semua.</div>':'')+'</div>';}
+ else h='<div class="evt-empty"><span class="em">🎂</span>Belum ada hari penting.<br>Tambahkan ulang tahun, hari jadi, atau jadwal medis.'+(isCur?'':'<br><span class="tiny">Tidak ada acara terdekat dalam 90 hari.</span>')+'</div>';
+ $('#evtMonth').innerHTML=h;
+ $('#evtCatLegend').innerHTML=EVENT_CATS.map(c=>{const n=DATA.events.filter(e=>e.cat===c.id).length;
+  return '<button class="cat-chip" data-action="evt-manage" data-cat="'+c.id+'" style="background:'+c.soft+';color:'+c.color+';border-color:color-mix(in srgb,'+c.color+' 30%,transparent)">'+c.em+' '+c.label+' · '+n+'</button>'}).join('');}
 function calNav(d){calM+=d;if(calM<0){calM=11;calY--}if(calM>11){calM=0;calY++}
  const sp=parts(selDay);
  if(sp.m!==calM||sp.y!==calY){selDay=(calY===parts(TODAY).y&&calM===parts(TODAY).m)?TODAY:Date.UTC(calY,calM,1)/DAYMS}
  renderCalendar(d)}
+
+/* ================= HARI PENTING: CRUD UI ================= */
+function openEvtManager(cat){if(cat)UI.evt.cat=cat;TMP.mgrOpen=true;persistUI();
+ openSheet(sheetHead('Hari Penting','Ulang tahun, hari jadi, libur, keagamaan & jadwal medis')+
+ '<div class="hist-tools"><div class="search-wrap">'+ic('search')+'<input class="input" id="evtSearch" type="search" placeholder="Cari judul, kategori, tanggal…" aria-label="Cari hari penting" value="'+esc(UI.evt.q)+'"></div>'+
+ '<select class="input hist-sort" id="evtSort" aria-label="Urutkan hari penting"><option value="soon">Terdekat dulu</option><option value="az">Judul A–Z</option><option value="cat">Per kategori</option></select></div>'+
+ '<div class="hist-chips" id="evtCats"></div><div id="evtList"></div>'+
+ '<div class="sheet-actions"><button class="btn ghost" data-action="sheet-close">Tutup</button><button class="btn primary" style="flex:2" data-action="evt-add" data-from="1">'+ic('plus','sm')+'Tambah Hari Penting</button></div>',{wide:true});
+ renderEvtManager();}
+function renderEvtManager(){if(!TMP.mgrOpen||!$('#evtList'))return;
+ const chips='<button class="chip'+(UI.evt.cat==='all'?' on':'')+'" data-action="evt-mgr-cat" data-val="all">Semua · '+DATA.events.length+'</button>'+
+  EVENT_CATS.map(c=>{const n=DATA.events.filter(e=>e.cat===c.id).length;const on=UI.evt.cat===c.id;
+   return '<button class="chip'+(on?' on':'')+'" data-action="evt-mgr-cat" data-val="'+c.id+'" style="'+(on?'background:'+c.soft+';color:'+c.color+';border-color:color-mix(in srgb,'+c.color+' 45%,transparent)':'')+'">'+c.em+' '+c.label+' · '+n+'</button>'}).join('');
+ $('#evtCats').innerHTML=chips;
+ $('#evtSort').value=UI.evt.sort;
+ const arr=evtFiltered();
+ if(!arr.length){$('#evtList').innerHTML='<div class="empty"><div class="fl">🎉</div><b>'+(DATA.events.length?'Tidak ada yang cocok':'Belum ada hari penting')+'</b><p>'+(DATA.events.length?'Coba ubah pencarian atau filter kategori.':'Tambahkan ulang tahun, hari jadi, libur, atau jadwal medis agar muncul di kalender.')+'</p><button class="btn primary" data-action="evt-add" data-from="1">'+ic('plus','sm')+'Tambah Hari Penting</button></div>';return}
+ $('#evtList').innerHTML='<div class="evt-count">'+arr.length+' dari '+DATA.events.length+' hari penting</div><div class="evt-list">'+arr.map(e=>{const c=catOf(e.cat);const nx=nextOcc(e);
+  return '<div class="evt-item" data-action="evt-edit" data-id="'+e.id+'" role="button" tabindex="0" aria-label="Edit '+esc(e.title)+'">'+
+  '<span class="ei-ic" style="background:'+c.soft+';color:'+c.color+'">'+c.em+'</span>'+
+  '<div class="info"><div class="ei-t">'+esc(e.title)+'</div><div class="meta">'+
+  '<span class="badge" style="background:'+c.soft+';color:'+c.color+'">'+c.label+'</span>'+
+  '<span class="badge gray">'+(e.annual?'Setiap '+fmtShort(nx):fmtMed(d2n(e.date)))+'</span>'+
+  '<span class="badge '+(nx===TODAY?'amber':'gray')+'">'+rel(nx)+'</span>'+
+  (e.annual?'<span class="badge teal">'+ic('repeat','sm')+'Tahunan</span>':'')+'</div>'+
+  (e.note?'<div class="note">'+esc(e.note)+'</div>':'')+'</div>'+
+  '<div class="acts"><button class="btn-icon" data-action="evt-del" data-id="'+e.id+'" aria-label="Hapus '+esc(e.title)+'">'+ic('trash','sm')+'</button></div></div>'}).join('')+'</div>';}
+function eventSheet(id,presetDateN,fromMgr){const ev=id?DATA.events.find(e=>e.id===id):null;
+ if(id&&!ev){toast('Hari penting tidak ditemukan.','err');return}
+ TMP.evtFromMgr=!!fromMgr;TMP.evtCat=ev?ev.cat:'personal';
+ const dateVal=ev?ev.date:n2d(presetDateN!=null?presetDateN:TODAY);
+ openSheet(sheetHead(ev?'Edit Hari Penting':'Tambah Hari Penting',ev?'Perbarui judul, tanggal, atau kategorinya.':'Muncul sebagai titik berwarna di kalender.')+
+ '<div class="field"><label for="eTitle">Judul</label><input class="input" id="eTitle" maxlength="60" placeholder="mis. Ulang Tahun Mama" value="'+esc(ev?ev.title:'')+'" autofocus><div class="hint">Maksimal 60 karakter. <span id="eTitleCount" class="tiny">'+(ev?ev.title.length:0)+'/60</span></div></div>'+
+ '<div class="field"><label for="eDate">Tanggal</label><input class="input" type="date" id="eDate" min="1900-01-01" max="2100-12-31" value="'+dateVal+'"><div class="hint">Boleh tanggal lampau atau yang akan datang (1900–2100).</div></div>'+
+ '<div class="note-sec"><label>'+ic('cake')+'Kategori</label><div class="cat-grid" id="eCats">'+
+ EVENT_CATS.map(c=>'<button class="cat-pick" data-action="evt-cat" data-val="'+c.id+'" aria-pressed="'+(TMP.evtCat===c.id)+'" style="'+(TMP.evtCat===c.id?'border-color:'+c.color+';color:'+c.color+';background:'+c.soft:'')+'"><span class="em">'+c.em+'</span><span>'+c.label+'</span></button>').join('')+'</div></div>'+
+ '<div class="sw-row sw-solo"><div class="txt"><b>Ulang setiap tahun</b><span>Muncul di kalender setiap tahun pada tanggal yang sama</span></div><label class="sw"><input type="checkbox" id="eAnnual"'+(ev&&ev.annual?' checked':'')+'><i></i></label></div>'+
+ '<div class="field field-mt"><label for="eNote">Catatan (opsional)</label><textarea class="input" id="eNote" maxlength="140" placeholder="mis. beli kue & hadiah">'+esc(ev?ev.note:'')+'</textarea><div class="count-note" id="eNoteCount">'+(ev?ev.note.length:0)+'/140</div></div>'+
+ '<div class="err-msg" id="eErr"></div>'+
+ '<div class="sheet-actions">'+(ev?'<button class="btn danger" data-action="evt-del" data-id="'+ev.id+'" aria-label="Hapus">'+ic('trash','sm')+'</button>':'')+
+ '<button class="btn primary" style="flex:2" data-action="evt-save" data-id="'+(ev?ev.id:'')+'">'+ic('check','sm')+'Simpan Hari Penting</button></div>');}
+function validateEvent(title,date,editId){const errs=[];
+ const t=String(title||'').trim().replace(/\s+/g,' ');
+ if(!t)errs.push('Judul wajib diisi.');
+ else if(t.length>60)errs.push('Judul maksimal 60 karakter.');
+ if(!date||!isDateStr(date))errs.push('Tanggal wajib diisi dengan benar.');
+ else{const y=parts(d2n(date)).y;if(y<1900||y>2100)errs.push('Tahun harus antara 1900 dan 2100.')}
+ if(!errs.length){const dup=DATA.events.find(e=>e.id!==editId&&e.date===date&&e.title.trim().toLowerCase()===t.toLowerCase());
+  if(dup)errs.push('Sudah ada “'+dup.title+'” pada tanggal yang sama. Ubah tanggal atau judulnya.');}
+ return{errs,title:t}}
+function saveEvent(editId){const tEl=$('#eTitle'),dEl=$('#eDate');
+ if(!tEl||!dEl)return;
+ const{errs,title}=validateEvent(tEl.value,dEl.value,editId||null);
+ const errEl=$('#eErr');
+ if(errs.length){errEl.innerHTML=ic('alert','sm')+'<span>'+errs[0]+'</span>';(!tEl.value.trim()?tEl:dEl).classList.add('err');return}
+ errEl.textContent='';tEl.classList.remove('err');dEl.classList.remove('err');
+ const cat=EVENT_CATS.some(c=>c.id===TMP.evtCat)?TMP.evtCat:'personal';
+ const annual=!!($('#eAnnual')&&$('#eAnnual').checked);
+ const note=($('#eNote')?$('#eNote').value:'').trim().slice(0,140);
+ const date=dEl.value;
+ const back=TMP.evtFromMgr;
+ const before=snap();
+ if(editId){const e=DATA.events.find(x=>x.id===editId);if(e){e.title=title;e.date=date;e.cat=cat;e.annual=annual;e.note=note}}
+ else DATA.events.push({id:uid(),date,title,cat,annual,note});
+ persist();renderAll();vibrate();
+ if(back){TMP.evtFromMgr=true;openEvtManager()}else closeSheet();
+ toast(editId?'Hari penting diperbarui ✓':'Hari penting ditambahkan '+catOf(cat).em,'ok',{label:'Urungkan',cb:()=>{restore(before);if(back)openEvtManager();toast('Dikembalikan ✓')}});}
+function deleteEvent(id){const e=DATA.events.find(x=>x.id===id);if(!e)return;
+ const back=TMP.mgrOpen;
+ confirmSheet({title:'Hapus hari penting?',icon:'trash',danger:true,
+  body:'<b>'+esc(e.title)+'</b> ('+catOf(e.cat).label+' • '+(e.annual?'setiap '+fmtShort(nextOcc(e)):fmtMed(d2n(e.date)))+') akan dihapus dari kalender. Bisa diurungkan sesaat setelahnya.',
+  ok:'Ya, Hapus',onOk:()=>{undoable('Hari penting dihapus',()=>{DATA.events=DATA.events.filter(x=>x.id!==id)},back?()=>openEvtManager():null)}});}
 
 /* ================= ANALYTICS ================= */
 function spark(vals,color){if(vals.length<2)return'';const w=120,h=26,mn=Math.min(...vals),mx=Math.max(...vals),rg=mx-mn||1;
@@ -477,7 +608,7 @@ function syncPinUI(){const pe=S.pinEnabled,pd=pinIsDefault();
  st.textContent=pe?(pd?'PIN default 1234 aktif':'PIN pribadi aktif'):'Kunci PIN nonaktif';
  $('#pinDesc').innerHTML=pe
   ?(pd?'Aplikasi terkunci memakai <b>PIN default 1234</b> — angka ini ditampilkan di layar kunci dan diketahui umum, jadi <b>belum benar-benar privat</b>. Tekan <b>Ganti PIN</b> untuk membuat PIN pribadimu sendiri.'
-      :'Aplikasi terkunci memakai <b>PIN pribadimu</b>. PIN disimpan sebagai hash (tidak bisa dibaca). Angka default 1234 tidak berlaku lagi. Jika lupa, satu-satunya jalan adalah reset data.')
+      :'Aplikasi terkunci memakai <b>PIN pribadimu</b>. PIN disimpan sebagai hash (tidak bisa dibaca) dan <b>tidak ditampilkan di layar kunci</b>. Angka default 1234 tidak berlaku lagi. Jika lupa, satu-satunya jalan adalah reset data.')
   :'Kunci PIN mati — aplikasi langsung terbuka tanpa PIN. Nyalakan untuk memakai <b>PIN default 1234</b> atau membuat PIN pribadi.';
  $('#btnPinChange').hidden=!pe;
  $('#btnPinChange').innerHTML=ic('edit','sm')+(pd?'Ganti PIN Default':'Ganti PIN');
@@ -502,7 +633,7 @@ function syncSettings(){$('#setName').value=S.name;
  $('#sideInstall').style.display=inst?'none':'';
  $('#installArea').innerHTML=inst?'<span class="badge green">'+ic('check','sm')+'Siklusku sudah terpasang di perangkat ini 🎉</span>':'<button class="btn primary" data-action="install">'+ic('phone','sm')+'Pasang Siklusku di Perangkat Ini</button><div class="hint">Android/Chrome: tombol instal otomatis. iPhone/iPad (Safari): Bagikan → “Tambah ke Layar Utama”.</div>';}
 
-/* ================= MUTATIONS ================= */
+/* ================= MUTATIONS: PERIOD & NOTE ================= */
 function markPeriodDay(n,ongoing){const prev=DATA.periods.find(p=>p.end&&d2n(p.end)===n-1);
  if(prev){prev.end=ongoing?null:n2d(n);return}
  const nxt=DATA.periods.find(p=>d2n(p.start)===n+1);
@@ -512,7 +643,7 @@ function markPeriodDay(n,ongoing){const prev=DATA.periods.find(p=>p.end&&d2n(p.e
 function logToday(){if(C.coversToday){noteSheet(TODAY);return}
  undoable('Haid hari ini dicatat 🌸',()=>markPeriodDay(TODAY,true));}
 function saveNote(dateN){const t=TMP.note;if(!t)return;
- if(dateN>TODAY){$('#noteErr').innerHTML=ic('alert','sm')+'<span>Catatan hanya untuk hari ini atau sebelumnya.</span>';return}
+ if(dateN>TODAY){$('#noteErr').innerHTML=ic('alert','sm')+'<span>Catatan harian hanya untuk hari ini atau sebelumnya.</span>';return}
  const text=($('#noteText')?$('#noteText').value:'').trim().slice(0,280);
  const mark=$('#noteMark')&&$('#noteMark').checked;
  const key=n2d(dateN);const existing=DATA.notes[key];
@@ -559,12 +690,15 @@ function deletePeriods(ids,msg){undoable(msg,()=>{DATA.periods=DATA.periods.filt
 function exportJSON(){const payload={app:'siklusku',version:1,exportedAt:new Date().toISOString(),periods:DATA.periods,notes:DATA.notes,events:DATA.events,settings:{...S,pinHash:null,pinSalt:null,pinAlgo:null,pinEnabled:true,pinIsDefault:true}};
  dl(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),'siklusku-cadangan-'+TODAY_STR+'.json');
  toast('Cadangan diunduh ✓ (PIN pribadi tidak diekspor — kembali ke default 1234)','ok',null,6000);}
-function exportICS(){if(!C.pred){toast('Belum ada prediksi — catat periode dulu.','warn');return}
+function exportICS(){if(!C.pred&&!DATA.events.length){toast('Belum ada data untuk diekspor.','warn');return}
  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Siklusku//Prediksi//ID','CALSCALE:GREGORIAN'];
- for(let j=0;j<3;j++){const st=C.pred.next+j*C.avgCycle,en=st+C.avgPeriod;
+ if(C.pred)for(let j=0;j<3;j++){const st=C.pred.next+j*C.avgCycle,en=st+C.avgPeriod;
   lines.push('BEGIN:VEVENT','UID:'+uid()+'@siklusku','DTSTAMP:'+TODAY_STR.replace(/-/g,'')+'T000000Z','DTSTART;VALUE=DATE:'+n2d(st).replace(/-/g,''),'DTEND;VALUE=DATE:'+n2d(en).replace(/-/g,''),'SUMMARY:🌸 Perkiraan Haid (Siklusku)','DESCRIPTION:Estimasi berdasarkan rata-rata siklus '+C.avgCycle+' hari. Bukan kepastian medis.','TRANSP:TRANSPARENT','END:VEVENT');}
+ DATA.events.forEach(e=>{const st=nextOcc(e);const c=catOf(e.cat);
+  lines.push('BEGIN:VEVENT','UID:'+e.id+'@siklusku','DTSTAMP:'+TODAY_STR.replace(/-/g,'')+'T000000Z','DTSTART;VALUE=DATE:'+n2d(st).replace(/-/g,''),'DTEND;VALUE=DATE:'+n2d(st+1).replace(/-/g,''),'SUMMARY:'+c.em+' '+e.title.replace(/[,;]/g,' '),'DESCRIPTION:'+(c.label+(e.note?' — '+e.note.replace(/[,;\n]/g,' '):'')),'TRANSP:TRANSPARENT',...(e.annual?['RRULE:FREQ=YEARLY']:[]),'END:VEVENT');});
  lines.push('END:VCALENDAR');
- dl(new Blob([lines.join('\r\n')],{type:'text/calendar'}),'siklusku-prediksi.ics');toast('3 prediksi diekspor ke .ics ✓','ok');}
+ dl(new Blob([lines.join('\r\n')],{type:'text/calendar'}),'siklusku-kalender.ics');
+ toast('Diekspor: '+(C.pred?'3 prediksi haid':'0 prediksi')+' + '+DATA.events.length+' hari penting ✓','ok',null,5500);}
 function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800);}
 function handleImportFile(file){const rd=new FileReader();
  rd.onload=()=>{try{const j=JSON.parse(rd.result);
@@ -575,7 +709,7 @@ function handleImportFile(file){const rd=new FileReader();
   TMP.importData={periods,notes,events};
   openSheet(sheetHead('Impor Cadangan','Pratinjau isi file sebelum menerapkan')+
   '<div class="imp-summary"><div class="mini-stat"><div class="v">'+periods.length+'</div><div class="k">Periode valid'+(rawCount>periods.length?' ('+(rawCount-periods.length)+' dilewati)':'')+'</div></div><div class="mini-stat"><div class="v">'+Object.keys(notes).length+'</div><div class="k">Catatan harian</div></div><div class="mini-stat"><div class="v">'+(events?events.length:'–')+'</div><div class="k">Hari penting</div></div></div>'+
-  '<p class="sub" style="font-size:.86rem"><b>Gabungkan</b>: tambah data baru, tanggal mulai sama dilewati, catatan lebih baru menang.<br><b>Ganti Semua</b>: seluruh data saat ini diganti isi file'+(events?'':'; hari penting tetap dipertahankan')+'.<br><b>PIN tidak ikut diimpor</b> — kunci PIN di perangkat ini tetap seperti sekarang.</p>'+
+  '<p class="sub" style="font-size:.86rem"><b>Gabungkan</b>: tambah data baru, periode dengan tanggal mulai sama dilewati, catatan lebih baru menang, hari penting duplikat dilewati.<br><b>Ganti Semua</b>: seluruh data saat ini diganti isi file'+(events?'':'; hari penting tetap dipertahankan')+'.<br><b>PIN tidak ikut diimpor.</b></p>'+
   '<div class="sheet-actions"><button class="btn ghost" data-action="import-merge">Gabungkan</button><button class="btn primary" data-action="import-replace">Ganti Semua</button></div>');
  }catch(e){toast('File bukan JSON yang valid.','err')}};
  rd.readAsText(file);}
@@ -585,12 +719,12 @@ function applyImport(mode){const d=TMP.importData;if(!d)return;
  else{const have=new Set(DATA.periods.map(p=>p.start));d.periods.forEach(p=>{if(!have.has(p.start))DATA.periods.push({id:uid(),start:p.start,end:p.end})});
   DATA.periods.sort((a,b)=>d2n(a.start)-d2n(b.start));
   for(const k in d.notes){if(!DATA.notes[k]||d.notes[k].updatedAt>=DATA.notes[k].updatedAt)DATA.notes[k]=d.notes[k]}
-  if(d.events){const ek=new Set(DATA.events.map(e=>e.date+'|'+e.title));d.events.forEach(e=>{if(!ek.has(e.date+'|'+e.title))DATA.events.push(e)})}}
+  if(d.events){const ek=new Set(DATA.events.map(e=>e.date+'|'+e.title.toLowerCase()));d.events.forEach(e=>{if(!ek.has(e.date+'|'+e.title.toLowerCase()))DATA.events.push(e)})}}
  persist();renderAll();closeSheet();vibrate();
- toast('Impor berhasil: '+DATA.periods.length+' periode • '+Object.keys(DATA.notes).length+' catatan','ok',{label:'Urungkan',cb:()=>{restore(before);toast('Impor diurungkan ✓')}});}
+ toast('Impor berhasil: '+DATA.periods.length+' periode • '+Object.keys(DATA.notes).length+' catatan • '+DATA.events.length+' hari penting','ok',{label:'Urungkan',cb:()=>{restore(before);toast('Impor diurungkan ✓')}});}
 
 /* ================= SHEET BUILDERS ================= */
-function noteSheet(dateN){if(dateN>TODAY){toast('Catatan hanya untuk hari ini atau sebelumnya ✨','info');return}
+function noteSheet(dateN){if(dateN>TODAY){toast('Catatan harian hanya untuk hari ini atau sebelumnya ✨','info');return}
  const key=n2d(dateN);const ex=DATA.notes[key];const cov=periodCovering(dateN);const evs=eventsOn(dateN);
  TMP.note={date:dateN,flow:ex?ex.flow:0,moods:new Set(ex?ex.moods:[]),syms:new Set(ex?ex.syms:[])};
  const flowBtns=FLOWS.map((f,i)=>'<button data-action="note-flow" data-v="'+i+'" aria-pressed="'+(TMP.note.flow===i)+'"><span class="drops">'+(i===0?ic('x','sm'):Array.from({length:i},()=>'<svg viewBox="0 0 24 24"><path d="M12 3c3.5 4.2 6 7.4 6 10.4a6 6 0 1 1-12 0C6 10.4 8.5 7.2 12 3Z"/></svg>').join(''))+'</span>'+f+'</button>').join('');
@@ -599,7 +733,7 @@ function noteSheet(dateN){if(dateN>TODAY){toast('Catatan hanya untuk hari ini at
  const showMark=TMP.note.flow>0&&!cov;
  const hh=(HIJRI&&S.hijri)?' • 🌙 '+hijriFull(dateN):'';
  openSheet(sheetHead('Catatan Harian',fmtFull(dateN)+hh+(cov?' • <b style="color:var(--rose-deep)">haid hari ke-'+(dateN-d2n(cov.start)+1)+'</b>':''))+
- evs.map(e=>'<div class="evt-row" style="margin:0 0 14px"><span class="em">'+evtEmoji(e)+'</span><span>'+esc(e.title)+'</span></div>').join('')+
+ evs.map(e=>{const c=catOf(e.cat);return '<button class="evt-item" data-action="evt-edit" data-id="'+e.id+'" style="margin-bottom:12px"><span class="ei-ic" style="background:'+c.soft+';color:'+c.color+'">'+c.em+'</span><div class="info"><div class="ei-t">'+esc(e.title)+'</div><div class="meta"><span class="badge" style="background:'+c.soft+';color:'+c.color+'">'+c.label+'</span></div></div><div class="acts">'+ic('chevR','sm')+'</div></button>'}).join('')+
  '<div class="note-sec"><label>'+ic('drop')+'Status Haid & Aliran Darah</label><div class="flow-seg">'+flowBtns+'</div></div>'+
  '<div class="mark-wrap'+(showMark?' show':'')+'" id="noteMarkWrap"><input type="checkbox" id="noteMark" checked><span>Hari ini belum tercatat sebagai haid. <b>Tandai juga sebagai hari haid</b> saat menyimpan?</span></div>'+
  '<div class="note-sec"><label>'+ic('heart')+'Suasana Hati <span class="tiny">(boleh lebih dari satu)</span></label><div class="chips-wrap">'+moodChips+'</div></div>'+
@@ -625,45 +759,48 @@ function detailSheet(id){const p=DATA.periods.find(x=>x.id===id);if(!p)return;
 function quickSheet(){openSheet(sheetHead('Catat Cepat','Pilih yang ingin kamu catat')+
  '<button class="quick-opt" data-action="quick-period"><span class="qi" style="background:var(--grad-brand)">'+ic('drop')+'</span><span><b>Catat Haid Hari Ini</b><span>Mulai / lanjutkan periode & catat aliran</span></span>'+ic('chevR','sm')+'</button>'+
  '<button class="quick-opt" data-action="quick-note"><span class="qi" style="background:var(--grad-violet)">'+ic('note')+'</span><span><b>Catatan Harian</b><span>Mood, gejala & jurnal singkat hari ini</span></span>'+ic('chevR','sm')+'</button>'+
- '<button class="quick-opt" data-action="quick-range"><span class="qi" style="background:var(--grad-teal)">'+ic('cal')+'</span><span><b>Tambah Periode (Rentang)</b><span>Catat haid lampau dengan tanggal mulai–selesai</span></span>'+ic('chevR','sm')+'</button>');}
+ '<button class="quick-opt" data-action="quick-range"><span class="qi" style="background:var(--grad-teal)">'+ic('cal')+'</span><span><b>Tambah Periode (Rentang)</b><span>Catat haid lampau dengan tanggal mulai–selesai</span></span>'+ic('chevR','sm')+'</button>'+
+ '<button class="quick-opt" data-action="quick-event"><span class="qi" style="background:var(--grad-magenta)">'+ic('cake')+'</span><span><b>Tambah Hari Penting</b><span>Ulang tahun, hari jadi, libur & jadwal medis</span></span>'+ic('chevR','sm')+'</button>');}
 function helpSheet(){const rows=C.ps.map((p,i)=>{const gap=i>0?d2n(p.start)-d2n(C.ps[i-1].start):null;
  return '<tr><td>'+fmtRange(d2n(p.start),p.end?d2n(p.end):null)+'</td><td>'+pDur(p)+' hr</td><td>'+(gap!=null?'<b>'+gap+' hr</b>':'–')+'</td></tr>'}).join('');
  openSheet(sheetHead('Cara Pakai Siklusku','Panduan singkat biar langsung paham 🌷')+
  '<div class="help-sec"><label>'+ic('key')+'Kunci PIN — baca dulu</label>'+
- '<div class="pin-default-box"><div><b>PIN default: <span class="pc-code">1234</span></b><span>Aktif sejak pertama dibuka. Angka ini juga tampil di layar kunci.</span></div></div>'+
+ '<div class="pin-default-box"><div><b>PIN default: <span class="pc-code">1234</span></b><span>Berlaku sampai kamu menggantinya. Selama masih default, angkanya tampil di layar kunci.</span></div></div>'+
  '<div class="help-leg" style="margin-top:10px">'+
  '<div class="row"><i style="background:var(--grad-brand)"></i><span><b>Masuk pertama kali:</b> ketik <b>1234</b> di layar kunci.</span></div>'+
- '<div class="row"><i style="background:var(--teal)"></i><span><b>Ganti PIN:</b> Pengaturan → Privasi & Keamanan → <b>Ganti PIN</b>. Setelah diganti, 1234 tidak berlaku lagi dan angka PIN tidak lagi ditampilkan.</span></div>'+
- '<div class="row"><i style="background:var(--violet)"></i><span><b>Kembali ke 1234:</b> tombol <b>Pakai PIN default 1234</b> (perlu PIN saat ini).</span></div>'+
- '<div class="row"><i style="background:var(--amber)"></i><span><b>Lupa PIN pribadi:</b> layar kunci → <b>Lupa PIN?</b> → reset data. Ini permanen: aplikasi kembali ke data awal.</span></div>'+
- '<div class="row"><i style="background:var(--ink3)"></i><span>Kunci PIN adalah pelindung privasi ringan di perangkat — <b>bukan enkripsi</b>. Selama masih memakai 1234, siapa pun yang membuka aplikasi bisa masuk.</span></div></div></div>'+
+ '<div class="row"><i style="background:var(--teal)"></i><span><b>Ganti PIN:</b> Pengaturan → Privasi & Keamanan → <b>Ganti PIN</b>. Setelah diganti, 1234 tidak berlaku dan layar kunci <b>tidak lagi menampilkan info PIN</b>.</span></div>'+
+ '<div class="row"><i style="background:var(--amber)"></i><span><b>Lupa PIN pribadi:</b> layar kunci → <b>Lupa PIN?</b> → reset data (permanen, kembali ke data awal).</span></div>'+
+ '<div class="row"><i style="background:var(--ink3)"></i><span>Kunci PIN = pelindung privasi ringan di perangkat, <b>bukan enkripsi</b>.</span></div></div></div>'+
  '<div class="help-sec"><label>'+ic('spark')+'Mulai dalam 3 langkah</label><div class="step-list">'+
- '<div class="step"><span class="num">1</span><span><b>Catat hari pertama haid.</b> Tekan “Catat Haid Hari Ini” di Beranda, atau <b>Tambah Periode</b> untuk tanggal lampau. Cukup tanggal mulai — selesai boleh dikosongkan.</span></div>'+
- '<div class="step"><span class="num">2</span><span><b>Baca Beranda.</b> Cincin menunjukkan hari siklusmu; kartu menampilkan perkiraan haid berikutnya, masa subur & ovulasi. Semua otomatis dari riwayatmu.</span></div>'+
- '<div class="step"><span class="num">3</span><span><b>Catat gejala & mood harian.</b> Ketuk tanggal di kalender → pilih aliran, mood, gejala → Simpan. Polanya muncul di Analitik.</span></div></div>'+
- '<div class="help-actions"><button class="btn primary sm" data-action="quick-period">'+ic('drop','sm')+'Catat Haid Sekarang</button><button class="btn ghost sm" data-action="quick-range">'+ic('cal','sm')+'Tambah Periode Lampau</button></div></div>'+
+ '<div class="step"><span class="num">1</span><span><b>Catat hari pertama haid.</b> Tekan “Catat Haid Hari Ini” di Beranda, atau <b>Tambah Periode</b> untuk tanggal lampau. Tanggal selesai boleh dikosongkan.</span></div>'+
+ '<div class="step"><span class="num">2</span><span><b>Baca Beranda.</b> Cincin menunjukkan hari siklusmu; kartu menampilkan perkiraan haid berikutnya, masa subur & ovulasi — semua otomatis dari riwayatmu.</span></div>'+
+ '<div class="step"><span class="num">3</span><span><b>Catat gejala & hari penting.</b> Ketuk tanggal di kalender untuk catatan harian; tambah ulang tahun atau jadwal medis lewat tombol <b>Hari Penting</b>.</span></div></div>'+
+ '<div class="help-actions"><button class="btn primary sm" data-action="quick-period">'+ic('drop','sm')+'Catat Haid</button><button class="btn ghost sm" data-action="quick-event">'+ic('cake','sm')+'Hari Penting</button></div></div>'+
  (C.count?'<div class="help-sec"><label>'+ic('clock')+'Riwayat awalmu</label><table class="help-table"><thead><tr><th>Periode</th><th>Durasi</th><th>Jarak</th></tr></thead><tbody>'+rows+'</tbody></table><p class="hint">Rata-rata siklus <b>'+C.avgCycle+' hari</b> • rata-rata haid <b>'+C.avgPeriod+' hari</b> • variasi '+(C.variation!=null?C.variation+' hari ('+C.reg.label.toLowerCase()+')':'–')+'.</p></div>':'')+
+ '<div class="help-sec"><label>'+ic('cake')+'Hari Penting & kategorinya</label><div class="help-leg">'+
+ EVENT_CATS.map(c=>'<div class="row"><i style="background:'+c.color+';border-radius:50%"></i><span><b>'+c.em+' '+c.label+'</b> — titik '+c.label.toLowerCase()+' di kalender.</span></div>').join('')+
+ '<div class="row"><i style="background:var(--ink3)"></i><span>Tandai <b>Ulang setiap tahun</b> untuk ulang tahun & hari jadi agar muncul otomatis tiap tahun. Kelola lewat <b>Kalender → Hari Penting → Kelola Semua</b>.</span></div></div></div>'+
  '<div class="help-sec"><label>'+ic('cal')+'Arti warna & angka di kalender</label><div class="help-leg">'+
  '<div class="row"><i style="background:var(--grad-brand)"></i><span><b>Merah muda penuh</b> — hari haid yang kamu catat (aktual).</span></div>'+
  '<div class="row"><i style="background:var(--rose-soft);border:1.5px dashed var(--rose)"></i><span><b>Garis putus-putus</b> — perkiraan haid berikutnya (estimasi).</span></div>'+
- '<div class="row"><i style="background:var(--teal)"></i><span><b>Hijau toska</b> — masa subur (5 hari sebelum + 1 hari sesudah ovulasi).</span></div>'+
- '<div class="row"><i style="background:var(--violet)"></i><span><b>Ungu ✦</b> — perkiraan hari ovulasi (±14 hari sebelum haid berikutnya).</span></div>'+
- '<div class="row"><i style="background:var(--amber);border-radius:50%"></i><span><b>Titik kuning</b> — ada catatan harian di tanggal itu.</span></div>'+
- '<div class="row"><i style="background:var(--green);border-radius:50%"></i><span><b>Titik hijau</b> — hari penting (libur nasional & ulang tahun).</span></div>'+
- '<div class="row"><i style="background:transparent;border:2px solid var(--amber)"></i><span><b>Garis kuning</b> — hari ini.</span></div>'+
- '<div class="row"><i style="background:var(--teal-soft)"></i><span><b>Angka kecil</b> di bawah tanggal = tanggal Hijriah (bisa beda ±1 hari dengan kalender setempat).</span></div></div></div>'+
+ '<div class="row"><i style="background:var(--teal-soft);border:1.5px solid var(--teal)"></i><span><b>Hijau toska</b> — masa subur (5 hari sebelum + 1 hari sesudah ovulasi).</span></div>'+
+ '<div class="row"><i style="background:var(--violet-soft);box-shadow:inset 0 0 0 2px var(--violet)"></i><span><b>Cincin ungu + ✦</b> — perkiraan hari ovulasi.</span></div>'+
+ '<div class="row"><i style="background:var(--amber);border-radius:50%"></i><span><b>Titik kuning</b> — ada catatan harian.</span></div>'+
+ '<div class="row"><i style="background:linear-gradient(90deg,var(--magenta) 0 33%,var(--teal) 33% 66%,var(--violet) 66% 100%);border-radius:50%"></i><span><b>Titik berwarna lain</b> — hari penting sesuai kategorinya (maks. 2 titik per tanggal).</span></div>'+
+ '<div class="row"><i style="background:transparent;border:2px solid var(--amber)"></i><span><b>Garis kuning</b> — hari ini. <b>Garis ungu</b> — tanggal terpilih.</span></div>'+
+ '<div class="row"><i style="background:var(--teal-soft)"></i><span><b>Angka kecil</b> di bawah tanggal = tanggal Hijriah (bisa beda ±1 hari). Bisa disembunyikan lewat chip 🌙.</span></div></div></div>'+
  '<div class="help-sec"><label>'+ic('flower')+'Memahami 4 fase</label><div class="help-phases">'+
  '<div class="hp"><span class="em">🌸</span><span><b>Menstruasi</b> — haid berlangsung; energi cenderung rendah, perbanyak istirahat.</span></div>'+
  '<div class="hp"><span class="em">🌱</span><span><b>Folikuler</b> — setelah haid; energi & mood biasanya menanjak.</span></div>'+
  '<div class="hp"><span class="em">✨</span><span><b>Ovulasi / Masa Subur</b> — puncak energi & paling subur.</span></div>'+
  '<div class="hp"><span class="em">🌙</span><span><b>Luteal</b> — menjelang haid; PMS mungkin muncul, bersikap lembut pada diri.</span></div></div></div>'+
- '<div class="help-sec"><label>'+ic('heart')+'Tips self-care harian</label><p class="sub" style="font-size:.86rem">Kartu <b>Self-Care Hari Ini</b> memakai rotasi <b>'+TIPS.length+' tips berurutan</b>: satu tips per hari, berganti sendiri tiap pergantian hari (hitungan mundur ada di kartunya). Tips tidak berubah-ubah walau aplikasi dibuka berkali-kali di hari yang sama.</p></div>'+
- '<div class="help-sec"><label>'+ic('shield')+'Privasi & cadangan</label><p class="sub" style="font-size:.86rem">Semua data hanya di perangkat ini. Aktifkan <b>Mode Privat</b> untuk menyamarkan angka. Unduh <b>Ekspor Cadangan</b> sebelum ganti HP, lalu <b>Impor</b> di perangkat baru (PIN tidak ikut diekspor). Salah hapus? Tekan <b>Urungkan</b> di notifikasi yang muncul.</p></div>'+
+ '<div class="help-sec"><label>'+ic('heart')+'Tips self-care harian</label><p class="sub" style="font-size:.86rem">Kartu <b>Self-Care Hari Ini</b> memakai rotasi <b>'+TIPS.length+' tips berurutan</b>: satu tips per hari, berganti sendiri tiap pergantian hari (hitungan mundur ada di kartunya).</p></div>'+
+ '<div class="help-sec"><label>'+ic('shield')+'Privasi & cadangan</label><p class="sub" style="font-size:.86rem">Semua data hanya di perangkat ini. Aktifkan <b>Mode Privat</b> untuk menyamarkan angka. Unduh <b>Ekspor Cadangan</b> sebelum ganti HP, lalu <b>Impor</b> di perangkat baru. Salah hapus? Tekan <b>Urungkan</b> di notifikasi yang muncul.</p></div>'+
  '<div class="insight amber">'+ic('info')+'<div>Prediksi adalah estimasi statistik — bukan diagnosis atau kontrasepsi yang andal. Keluhan berlanjut? Konsultasikan ke tenaga medis.</div></div>'+
- '<div class="sheet-actions"><button class="btn primary block" data-action="sheet-close">Mengerti, mulai! 🌸</button></div>');}
+ '<div class="sheet-actions"><button class="btn primary block" data-action="sheet-close">Mengerti, mulai! 🌸</button></div>',{wide:true});}
 function welcomeSheet(){openSheet('<div class="wel-head">'+LOGO+
  '<h2>Selamat datang di Siklusku 🌸</h2><p class="sub">Riwayat haidmu sudah terisi. Tinggal lanjutkan mencatat — fase, prediksi & polanya dihitung otomatis. <b style="color:var(--teal)">100% privat</b>, semua data hanya di perangkat ini.</p></div>'+
- '<div class="wel-data"><div class="wd-row"><span>Periode tercatat</span><b>6 (31 Jul – 10 Des 2026)</b></div><div class="wd-row"><span>Rata-rata siklus</span><b>25 hari</b></div><div class="wd-row"><span>Rata-rata haid</span><b>8 hari</b></div><div class="wd-row"><span>Hari penting</span><b>17 Agu • 25 Agu • 9 & 10 Okt</b></div><div class="wd-row"><span>Kunci PIN</span><b><span class="code-inline">1234</span> (default)</b></div></div>'+
+ '<div class="wel-data"><div class="wd-row"><span>Periode tercatat</span><b>6 (31 Jul – 10 Des 2026)</b></div><div class="wd-row"><span>Rata-rata siklus</span><b>25 hari</b></div><div class="wd-row"><span>Rata-rata haid</span><b>8 hari</b></div><div class="wd-row"><span>Hari penting</span><b>4 (libur, keagamaan, ultah)</b></div><div class="wd-row"><span>Kunci PIN</span><b><span class="code-inline">1234</span> (default)</b></div></div>'+
  '<div class="warn-msg" style="margin-top:12px">'+ic('key','sm')+'<span>PIN masih default <b>1234</b>. Ganti di <b>Pengaturan → Privasi & Keamanan</b> agar catatanmu benar-benar privat.</span></div>'+
  '<div class="field" style="margin-top:16px"><label for="welName">Mau dipanggil siapa? (opsional)</label><input class="input" id="welName" maxlength="24" placeholder="mis. Bunga" autofocus></div>'+
  '<div class="sheet-actions column"><button class="btn primary block" data-action="welcome-demo">'+ic('check','sm')+'Lanjut dengan Data Ini</button><button class="btn ghost block" data-action="welcome-fresh">'+ic('flower','sm')+'Kosongkan & Mulai dari Nol</button></div>'+
@@ -681,8 +818,7 @@ function pinSheet(mode){TMP.pinMode=mode;const isChange=mode==='change';
   ?pinField('pinCur','PIN saat ini'+(pinIsDefault()?' — default 1234':''),true)+
    '<div class="hint" style="margin:-6px 0 14px">'+(pinIsDefault()?'PIN saat ini adalah <b>1234</b> (default aplikasi).':'Masukkan PIN pribadi yang sekarang kamu pakai.')+'</div>'
   :'<div class="pin-default-box"><div><b>PIN default: <span class="pc-code">1234</span></b><span>Bisa langsung dipakai, tapi diketahui umum — kurang aman.</span></div><button class="btn soft sm" data-action="pin-use-default">'+ic('key','sm')+'Pakai 1234</button></div><div class="sheet-sep"><span>atau buat PIN pribadi</span></div>')+
- pinField('pinA','PIN baru (4 digit)',false)+
- pinField('pinB','Ulangi PIN baru',false)+
+ pinField('pinA','PIN baru (4 digit)',false)+pinField('pinB','Ulangi PIN baru',false)+
  '<div class="warn-msg" id="pinWarn"></div><div class="err-msg" id="pinErr"></div>'+
  '<div class="sheet-actions"><button class="btn ghost" data-action="pin-cancel">Batal</button><button class="btn primary" style="flex:2" data-action="pin-save">'+ic('lock','sm')+(isChange?'Simpan PIN Baru':'Aktifkan PIN Pribadi')+'</button></div>');}
 
@@ -701,7 +837,7 @@ function pinWarnText(v){const el=$('#pinWarn');if(!el)return;
  if(v===DEFAULT_PIN){el.innerHTML=ic('alert','sm')+'<span><b>1234</b> adalah PIN default aplikasi ini — semua orang tahu. Pilih kombinasi lain agar privat.</span>';return}
  if(WEAK_PINS.includes(v)){el.innerHTML=ic('alert','sm')+'<span>Kombinasi ini mudah ditebak. Boleh dipakai, tapi disarankan angka yang lebih acak.</span>';return}
  el.innerHTML='';}
-async function savePinFlow(){const mode=TMP.pinMode;const err=m=>{$('#pinErr').innerHTML=ic('alert','sm')+'<span>'+m+'</span>'};
+async function savePinFlow(){const mode=TMP.pinMode;const err=m=>{const el=$('#pinErr');if(el)el.innerHTML=ic('alert','sm')+'<span>'+m+'</span>'};
  if(mode==='change'){const cur=$('#pinCur')?$('#pinCur').value:'';
   if(!/^\d{4}$/.test(cur))return err('Masukkan PIN saat ini (4 digit)'+(pinIsDefault()?' — default 1234.':'.'));
   if(!(await verifyPin(cur)))return err('PIN saat ini salah.'+(pinIsDefault()?' PIN default aplikasi ini 1234.':''));}
@@ -719,7 +855,7 @@ function activateDefaultPin(){S.pinEnabled=true;S.pinIsDefault=true;S.pinHash=nu
 let pinBuf='',pinFails=0,pinCoolUntil=0,pinCoolTimer=null;
 function lockInfoHTML(){return pinIsDefault()
  ?'<div class="lock-info"><div class="li-head">'+ic('key')+'PIN DEFAULT APLIKASI INI</div><div class="pin-digits"><i>1</i><i>2</i><i>3</i><i>4</i></div><p>Masukkan <b>1234</b> untuk masuk. PIN ini belum diubah — ganti lewat <b>Pengaturan → Privasi & Keamanan → Ganti PIN</b> supaya catatanmu benar-benar privat.</p></div>'
- :'<div class="lock-info personal"><div class="li-head">'+ic('lock')+'PIN PRIBADI AKTIF</div><p>Masukkan PIN 4 digit pilihanmu. PIN default <b>1234</b> sudah tidak berlaku. Lupa PIN? Hanya bisa <b>reset data</b> demi keamanan.</p></div>';}
+ :'';}
 function showLock(){const root=$('#lockRoot');if(root.classList.contains('open'))return;
  closeSheet();pinBuf='';
  root.innerHTML='<div class="lock-box"><img src="icon.svg" alt="" class="lock-logo"><h2>Siklusku terkunci</h2><p class="sub">'+(pinIsDefault()?'Pakai PIN default di bawah ini':'Masukkan PIN pribadimu')+'</p>'+
@@ -782,12 +918,13 @@ async function ensureNotifPerm(){if(!('Notification'in window)){toast('Browser i
 async function showNotif(title,body){try{const opts={body,icon:TMP.notifIcon||'icon.svg',badge:TMP.notifIcon||'icon.svg',tag:'siklusku'};
  if(swReg&&swReg.showNotification)await swReg.showNotification(title,opts);else new Notification(title,opts);}catch(e){try{new Notification(title,{body})}catch(e2){toast('Notifikasi gagal ditampilkan.','err')}}}
 function checkReminders(){if(isLocked())return;
- if(!('Notification'in window)||Notification.permission!=='granted'||!C.pred||!S.showPredict)return;
- if(S.notifPeriod&&C.pred.next-TODAY===S.remindDays&&S.lastNotifP!==TODAY_STR){S.lastNotifP=TODAY_STR;persist();showNotif('Siklusku 🌸','Haid diprediksi mulai '+fmtMed(C.pred.next)+' ('+S.remindDays+' hari lagi). Siapkan kit haidmu!')}
- if(S.notifOvu&&S.showFertile&&C.pred.ovuUp-TODAY===1&&S.lastNotifO!==TODAY_STR){S.lastNotifO=TODAY_STR;persist();showNotif('Siklusku ✨','Perkiraan ovulasi besok, '+fmtMed(C.pred.ovuUp)+'.')}}
+ if(!('Notification'in window)||Notification.permission!=='granted')return;
+ if(C.pred&&S.showPredict){
+  if(S.notifPeriod&&C.pred.next-TODAY===S.remindDays&&S.lastNotifP!==TODAY_STR){S.lastNotifP=TODAY_STR;persist();showNotif('Siklusku 🌸','Haid diprediksi mulai '+fmtMed(C.pred.next)+' ('+S.remindDays+' hari lagi). Siapkan kit haidmu!')}
+  if(S.notifOvu&&S.showFertile&&C.pred.ovuUp-TODAY===1&&S.lastNotifO!==TODAY_STR){S.lastNotifO=TODAY_STR;persist();showNotif('Siklusku ✨','Perkiraan ovulasi besok, '+fmtMed(C.pred.ovuUp)+'.')}}}
 
 /* ================= RENDER ALL / NAV ================= */
-function renderAll(){compute();renderHome();renderCalendar();renderAnalytics();syncSettings();
+function renderAll(){compute();renderHome();renderCalendar();renderAnalytics();syncSettings();renderEvtManager();
  $('#dateChip').textContent=DW[parts(TODAY).w]+', '+fmtShort(TODAY);
  $('#dayChip').textContent=C.dayInCycle?('Hari '+C.dayInCycle):'Mulai 🌸';}
 function switchView(v){UI.view=v;persistUI();
@@ -812,10 +949,20 @@ document.addEventListener('click',async e=>{
  case'quick-period':closeSheet();setTimeout(logToday,210);break;
  case'quick-note':closeSheet();setTimeout(()=>noteSheet(TODAY),210);break;
  case'quick-range':closeSheet();setTimeout(()=>periodSheet(),210);break;
+ case'quick-event':closeSheet();setTimeout(()=>eventSheet(null,selDay,false),210);break;
  case'log-today':logToday();break;
  case'end-ongoing':if(C.coversToday){const id=C.coversToday.id;undoable('Haid ditandai selesai ✓',()=>{const p=DATA.periods.find(x=>x.id===id);if(p)p.end=TODAY_STR})}break;
  case'open-note':{const inSheet=!!el.closest('#sheetRoot');if(inSheet)closeSheet();setTimeout(()=>noteSheet(+el.dataset.date),inSheet?210:0);break}
  case'mark-day':{const n=+el.dataset.date;if(n>TODAY){toast('Tidak bisa menandai haid di masa depan.','warn');break}undoable('Ditandai sebagai haid 🌸',()=>markPeriodDay(n,false));break}
+ /* --- Hari Penting --- */
+ case'evt-manage':openEvtManager(el.dataset.cat||null);break;
+ case'evt-add':{const d=el.dataset.date?+el.dataset.date:null;const from=el.dataset.from==='1';eventSheet(null,d!=null?d:selDay,from);break}
+ case'evt-edit':eventSheet(el.dataset.id,null,TMP.mgrOpen);break;
+ case'evt-del':deleteEvent(el.dataset.id);break;
+ case'evt-save':saveEvent(el.dataset.id||null);break;
+ case'evt-cat':{TMP.evtCat=el.dataset.val;$$('#eCats .cat-pick').forEach(b=>{const c=catOf(b.dataset.val);const on=b.dataset.val===TMP.evtCat;
+  b.setAttribute('aria-pressed',String(on));b.style.cssText=on?'border-color:'+c.color+';color:'+c.color+';background:'+c.soft:''});break}
+ case'evt-mgr-cat':UI.evt.cat=el.dataset.val;persistUI();renderEvtManager();break;
  case'install':doInstall();break;
  case'install-dismiss':UI.installDismissed=true;persistUI();renderHome();break;
  case'priv-toggle':S.discreet=!S.discreet;persist();applyPrefs();syncSettings();renderHome();toast(S.discreet?'Mode privat aktif — ketuk angka untuk mengintip 👁️':'Mode privat nonaktif','info');break;
@@ -830,7 +977,7 @@ document.addEventListener('click',async e=>{
  case'hist-open':{const id=el.dataset.id;if(selecting){sel.has(id)?sel.delete(id):sel.add(id);renderHistory();break}detailSheet(id);break}
  case'hist-edit':closeSheet();setTimeout(()=>periodSheet(el.dataset.id),210);break;
  case'hist-del':{const id=el.dataset.id;const p=DATA.periods.find(x=>x.id===id);if(!p)break;
-  confirmSheet({title:'Hapus periode ini?',icon:'trash',danger:true,body:'Catatan <b>'+fmtRange(d2n(p.start),p.end?d2n(p.end):null)+'</b> akan dihapus. Catatan harian dalam rentangnya tetap tersimpan. Bisa diurungkan sesaat setelahnya.',ok:'Ya, Hapus',onOk:()=>{deletePeriods([id],'Periode dihapus')}});break}
+  confirmSheet({title:'Hapus periode ini?',icon:'trash',danger:true,body:'Catatan <b>'+fmtRange(d2n(p.start),p.end?d2n(p.end):null)+'</b> akan dihapus. Catatan harian & hari penting dalam rentangnya tetap tersimpan. Bisa diurungkan sesaat setelahnya.',ok:'Ya, Hapus',onOk:()=>{deletePeriods([id],'Periode dihapus')}});break}
  case'hist-select-mode':selecting=!selecting;sel.clear();renderHistory();break;
  case'bulk-cancel':selecting=false;sel.clear();renderHistory();break;
  case'bulk-del':{if(!sel.size){toast('Pilih dulu periode yang ingin dihapus.','warn');break}
@@ -863,7 +1010,7 @@ document.addEventListener('click',async e=>{
  case'pin-change':pinSheet('change');break;
  case'pin-use-default':activateDefaultPin();break;
  case'pin-reset-default':confirmSheet({title:'Kembali ke PIN default 1234?',icon:'key',
-  body:'Kunci PIN akan memakai angka default <b>1234</b> yang diketahui umum dan ditampilkan di layar kunci. Catatanmu jadi kurang terlindungi. Masukkan PIN pribadimu saat ini untuk konfirmasi.',
+  body:'Kunci PIN akan memakai angka default <b>1234</b> yang diketahui umum dan ditampilkan lagi di layar kunci. Catatanmu jadi kurang terlindungi. Masukkan PIN pribadimu saat ini untuk konfirmasi.',
   ok:'Pakai 1234',extra:'<div class="field" style="margin-top:12px"><label for="pinReset">PIN pribadi saat ini</label><input class="input pin-input" id="pinReset" type="password" inputmode="numeric" maxlength="4" autocomplete="off" autofocus placeholder="••••"></div>',
   guard:async()=>{const v=$('#pinReset')?$('#pinReset').value:'';if(!/^\d{4}$/.test(v))return 'Masukkan 4 digit PIN.';if(!(await verifyPin(v)))return 'PIN salah.';return null},
   onOk:()=>{S.pinIsDefault=true;S.pinHash=null;S.pinSalt=null;S.pinAlgo=null;UI.pinNoticeDismissed=false;persistUI();persist();syncSettings();renderHome();toast('Kunci PIN kembali ke default 1234 🔑','warn',null,6000)}});break;
@@ -881,8 +1028,8 @@ document.addEventListener('click',async e=>{
  case'import-open':$('#importFile').click();break;
  case'import-merge':applyImport('merge');break;
  case'import-replace':applyImport('replace');break;
- case'reset-default':confirmSheet({title:'Reset ke data awal?',icon:'undo',body:'Riwayat, catatan harian, dan hari penting dikembalikan ke <b>data awal 31 Jul – 10 Des 2026</b> (6 periode). Pengaturan & PIN tetap. Bisa diurungkan sesaat setelahnya.',ok:'Reset Data Awal',onOk:()=>{undoable('Data awal dipulihkan',()=>{DATA.periods=seedPeriods();DATA.notes=seedNotes();DATA.events=seedEvents()})}});break;
- case'wipe-all':confirmSheet({title:'Hapus Semua Data?',icon:'trash',danger:true,body:'Seluruh riwayat haid dan catatan harian akan dihapus dari perangkat ini. Hari penting (libur & ulang tahun), pengaturan, serta kunci PIN tetap tersimpan. Kamu punya beberapa detik untuk mengurungkan.',ok:'Ya, Hapus',onOk:()=>{undoable('Semua data haid dihapus',()=>{DATA.periods=[];DATA.notes={}})}});break;
+ case'reset-default':confirmSheet({title:'Reset ke data awal?',icon:'undo',body:'Riwayat, catatan harian, dan hari penting dikembalikan ke <b>data awal 31 Jul – 10 Des 2026</b> (6 periode + 4 hari penting). Pengaturan & PIN tetap. Bisa diurungkan sesaat setelahnya.',ok:'Reset Data Awal',onOk:()=>{undoable('Data awal dipulihkan',()=>{DATA.periods=seedPeriods();DATA.notes=seedNotes();DATA.events=seedEvents()})}});break;
+ case'wipe-all':confirmSheet({title:'Hapus Semua Data?',icon:'trash',danger:true,body:'Seluruh riwayat haid dan catatan harian akan dihapus dari perangkat ini. <b>Hari penting</b>, pengaturan, serta kunci PIN tetap tersimpan. Kamu punya beberapa detik untuk mengurungkan.',ok:'Ya, Hapus',onOk:()=>{undoable('Semua data haid dihapus',()=>{DATA.periods=[];DATA.notes={}})}});break;
  case'welcome-demo':{const n=$('#welName')?$('#welName').value.trim().slice(0,24):'';if(n)S.name=n;ONBOARDED=true;persist();closeSheet();renderAll();toast('Selamat datang! PIN default 1234 — ganti di Pengaturan 🔑','ok',null,6000);break}
  case'welcome-fresh':{const n=$('#welName')?$('#welName').value.trim().slice(0,24):'';if(n)S.name=n;ONBOARDED=true;
   const before=snap();DATA.periods=[];DATA.notes={};persist();closeSheet();renderAll();
@@ -891,9 +1038,11 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('change',async e=>{const t=e.target;
  if(t.id==='histSort'){UI.hist.sort=t.value;persistUI();renderHistory();return}
+ if(t.id==='evtSort'){UI.evt.sort=t.value;persistUI();renderEvtManager();return}
  if(t.id==='histAll'){const vis=histItems();if(t.checked)vis.forEach(x=>sel.add(x.p.id));else vis.forEach(x=>sel.delete(x.p.id));renderHistory();return}
  if(t.id==='importFile'){if(t.files&&t.files[0])handleImportFile(t.files[0]);t.value='';return}
  if(t.id==='pStart'){const pe=$('#pEnd');if(pe)pe.min=t.value;t.classList.remove('err');return}
+ if(t.id==='eDate'||t.id==='eTitle'){t.classList.remove('err');const er=$('#eErr');if(er)er.textContent='';return}
  if(t.id==='swPin'){
   if(t.checked){t.checked=false;pinSheet('setup')}
   else{t.checked=true;
@@ -917,9 +1066,13 @@ document.addEventListener('change',async e=>{const t=e.target;
  if(['autoCycle','weekStart','mode','showPredict','showFertile','remindDays','hijri'].includes(key))syncSettings();
  vibrate();});
 const histSearchDeb=debounce(()=>{UI.hist.q=$('#histSearch').value;persistUI();renderHistory()},140);
+const evtSearchDeb=debounce(()=>{const el=$('#evtSearch');if(!el)return;UI.evt.q=el.value;persistUI();renderEvtManager()},140);
 document.addEventListener('input',e=>{const t=e.target;
  if(t.id==='histSearch'){histSearchDeb();return}
+ if(t.id==='evtSearch'){evtSearchDeb();return}
  if(t.id==='noteText'){const c=$('#noteCount');if(c){c.textContent=t.value.length+'/280';c.className='count-note'+(t.value.length>=280?' max':t.value.length>250?' warn':'')}return}
+ if(t.id==='eNote'){const c=$('#eNoteCount');if(c){c.textContent=t.value.length+'/140';c.className='count-note'+(t.value.length>=140?' max':t.value.length>120?' warn':'')}return}
+ if(t.id==='eTitle'){const c=$('#eTitleCount');if(c)c.textContent=t.value.length+'/60';t.classList.remove('err');const er=$('#eErr');if(er)er.textContent='';return}
  if(t.id==='pinA'){pinWarnText(t.value.replace(/\D/g,'').slice(0,4));return}
  if(t.id==='pStart'||t.id==='pEnd'){t.classList.remove('err');const err=$('#pErr');if(err)err.textContent=''}});
 document.addEventListener('keydown',e=>{
@@ -932,15 +1085,16 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Enter'){const id=e.target.id;
   if(id==='setName'){e.preventDefault();$('[data-action="name-save"]').click()}
   if(id==='welName'){e.preventDefault();$('[data-action="welcome-demo"]').click()}
+  if(id==='eTitle'){e.preventDefault();const b=$('[data-action="evt-save"]');if(b)b.click()}
   if(id==='pinA'||id==='pinB'||id==='pinCur'){e.preventDefault();const b=$('[data-action="pin-save"]');if(b)b.click()}
   if(id==='pinOff'||id==='pinReset'){e.preventDefault();const b=$('[data-action="confirm-ok"]');if(b)b.click()}}
- const hi=e.target.closest('.hist-item');
- if(hi&&(e.key==='Enter'||e.key===' ')){e.preventDefault();hi.click()}});
+ const row=e.target.closest('.hist-item,.evt-item');
+ if(row&&(e.key==='Enter'||e.key===' ')){e.preventDefault();row.click()}});
 /* calendar swipe */
 (function(){const g=$('#calGrid');let sx=0,sy=0,active=false;
  g.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY;active=true});
  g.addEventListener('pointerup',e=>{if(!active)return;active=false;const dx=e.clientX-sx,dy=e.clientY-sy;
-  if(Math.abs(dx)>60&&Math.abs(dy)<45){TMP.swiped=true;setTimeout(()=>TMP.swiped=false,350);calNav(dx<0?1:-1)}});
+  if(Math.abs(dx)>56&&Math.abs(dy)<44){TMP.swiped=true;setTimeout(()=>TMP.swiped=false,350);calNav(dx<0?1:-1)}});
  g.addEventListener('pointercancel',()=>active=false);})();
 /* symptom drag reorder */
 (function(){const list=$('#symOrderList');let dragEl=null;
@@ -969,7 +1123,6 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){hiddenAt=D
   if(liveTodayStr()!==TODAY_STR&&!$('#sheetRoot').classList.contains('open')){location.reload();return}
   if(S.pinEnabled&&hiddenAt&&Date.now()-hiddenAt>30000&&!isLocked())showLock();
   hiddenAt=0;compute();checkReminders()}});
-/* tips: hitung mundur + ganti kartu saat hari berganti */
 setInterval(()=>{
  if(liveTodayStr()!==lastTipDay){lastTipDay=liveTodayStr();if($('#homeWrap'))renderHome();return}
  const el=$('#tipCountdown');if(el)el.textContent=tipCountdownText();
@@ -986,5 +1139,6 @@ if(!ONBOARDED)afterUnlock(welcomeSheet);
  if(v&&['home','calendar','analytics','settings'].includes(v))switchView(v);
  if(act==='note-today')afterUnlock(()=>noteSheet(TODAY));
  if(act==='quick-period')afterUnlock(logToday);
+ if(act==='add-event')afterUnlock(()=>eventSheet(null,TODAY,false));
  if(v||act)try{history.replaceState(null,'',location.pathname)}catch(e){}})();
 })();
