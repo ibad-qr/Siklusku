@@ -37,7 +37,7 @@ const isDesk=()=>matchMedia('(min-width:1024px)').matches;
 const vibrate=()=>{try{if(S.haptics&&navigator.vibrate)navigator.vibrate(12)}catch(e){}};
 const isLocked=()=>$('#lockRoot').classList.contains('open');
 const LOGO='<img src="icon.svg" alt="" class="wel-logo">';
-const VER='1.6.1';
+const VER='1.6.2';
 
 /* ================= PENGEMBANG ================= */
 const DEV={name:'IBDIGITAL ID',site:'https://www.ibdigital.web.id',siteLabel:'www.ibdigital.web.id',email:'admin@ibdigital.web.id',logo:'logo.webp'};
@@ -389,7 +389,16 @@ function renderCalendar(dir){$('#calTitle').textContent=MO[calM]+' '+calY;
  if(dir){g.classList.remove('slide-l','slide-r');void g.offsetWidth;g.classList.add(dir>0?'slide-l':'slide-r')}
  $$('#legendRow .lg-chip').forEach(c=>{const k=c.dataset.key;const dis=(k==='pred'&&!S.showPredict)||((k==='fert'||k==='ovu')&&!S.showFertile);c.disabled=dis;c.setAttribute('aria-pressed',String(!!UI.legend[k]&&!dis));c.style.opacity=dis?.3:''});
  renderCalSide();renderCalStats();renderEvtCard();}
-function renderCalSide(){const el=$('#calSide');const{map}=monthMarks(parts(selDay).y,parts(selDay).m);const mk=map[selDay]||{};const note=DATA.notes[n2d(selDay)];const cov=periodCovering(selDay);const future=selDay>TODAY;const evs=eventsOn(selDay);
+function renderCalSide(){const el=$('#calSide');
+ if(selDay==null){const evCt=monthEvents(calY,calM).length;
+  el.innerHTML='<div class="eyebrow" style="margin-bottom:4px">Hari Terpilih</div>'+
+  '<div class="big">Belum ada tanggal dipilih</div>'+
+  '<p class="tiny" style="margin-top:6px;line-height:1.5">Ketuk salah satu tanggal di <b>'+MO[calM]+' '+calY+'</b> untuk melihat detail, menulis catatan harian, atau menandai haid.</p>'+
+  '<div class="side-badges"><span class="badge gray">'+evCt+' hari penting bulan ini</span></div>'+
+  '<div class="side-actions"><button class="btn ghost sm block" data-action="cal-today">'+ic('target','sm')+'Lompat ke Hari Ini</button>'+
+  '<button class="btn ghost sm block" data-action="evt-add">'+ic('cake','sm')+'Tambah Hari Penting</button></div>';
+  return}
+ const{map}=monthMarks(parts(selDay).y,parts(selDay).m);const mk=map[selDay]||{};const note=DATA.notes[n2d(selDay)];const cov=periodCovering(selDay);const future=selDay>TODAY;const evs=eventsOn(selDay);
  let badges='';if(mk.act)badges+='<span class="badge rose">'+ic('drop','sm')+'Haid'+(cov?' • hari ke-'+(selDay-d2n(cov.start)+1):'')+'</span>';
  if(mk.pred&&!mk.act)badges+='<span class="badge rose">Prediksi Haid</span>';
  if(mk.fert)badges+='<span class="badge teal">Masa Subur</span>';
@@ -399,7 +408,7 @@ function renderCalSide(){const el=$('#calSide');const{map}=monthMarks(parts(selD
  const evH=evs.length?'<div class="evt-list" style="margin-bottom:10px">'+evs.map(e=>{const c=catOf(e.cat);
   return '<div class="evt-item" data-action="evt-edit" data-id="'+e.id+'" role="button" tabindex="0"><span class="ei-ic" style="background:'+c.soft+';color:'+c.color+'">'+c.em+'</span><div class="info"><div class="ei-t">'+esc(e.title)+'</div><div class="meta"><span class="badge" style="background:'+c.soft+';color:'+c.color+'">'+c.label+'</span>'+(e.annual?'<span class="badge gray">'+ic('repeat','sm')+'Tahunan</span>':'')+'</div>'+(e.note?'<div class="note">'+esc(e.note)+'</div>':'')+'</div><div class="acts">'+ic('chevR','sm')+'</div></div>'}).join('')+'</div>':'';
  let noteH=note?'<div class="today-note"><span class="badge rose">'+FLOWS[note.flow]+'</span>'+note.moods.map(m=>{const e=MOODS.find(x=>x[0]===m);return '<span class="badge violet">'+(e?e[1]:'')+' '+esc(m)+'</span>'}).join('')+note.syms.slice(0,2).map(s=>'<span class="badge amber">'+esc(s)+'</span>').join('')+'</div>'+(note.text?'<p class="tiny" style="margin-top:8px;font-style:italic">“'+esc(note.text)+'”</p>':''):(future?'<p class="tiny">Catatan harian hanya untuk hari ini atau sebelumnya.</p>':'<p class="tiny">Belum ada catatan harian di tanggal ini.</p>');
- el.innerHTML='<div class="eyebrow" style="margin-bottom:4px">Hari Terpilih</div><div class="big">'+fmtFull(selDay)+'</div><div class="side-badges">'+badges+'</div>'+evH+noteH+
+ el.innerHTML='<div class="eyebrow" style="margin-bottom:4px">Hari Terpilih</div><div class="big">'+fmtFull(selDay)+'</div>'+(selDay===TODAY?'<div class="tiny" style="color:var(--amber);font-weight:800;margin-top:2px">● Hari ini</div>':'')+'<div class="side-badges">'+badges+'</div>'+evH+noteH+
  '<div class="side-actions">'+(future?'':'<button class="btn primary sm block" data-action="open-note" data-date="'+selDay+'">'+ic('note','sm')+'Buka Catatan Harian</button>')+
  '<button class="btn ghost sm block" data-action="evt-add" data-date="'+selDay+'">'+ic('cake','sm')+'Tambah Hari Penting di Sini</button>'+
  (cov?'<button class="btn ghost sm block" data-action="hist-open" data-id="'+cov.id+'">'+ic('cal','sm')+'Kelola Periode Ini</button>':(future?'':'<button class="btn soft sm block" data-action="mark-day" data-date="'+selDay+'">'+ic('drop','sm')+'Tandai Sebagai Haid</button>'))+'</div>';}
@@ -418,8 +427,8 @@ function renderEvtCard(){const list=monthEvents(calY,calM);
  $('#evtCatLegend').innerHTML=EVENT_CATS.map(c=>{const n=DATA.events.filter(e=>e.cat===c.id).length;
   return '<button class="cat-chip" data-action="evt-manage" data-cat="'+c.id+'" style="background:'+c.soft+';color:'+c.color+';border-color:color-mix(in srgb,'+c.color+' 30%,transparent)">'+c.em+' '+c.label+' · '+n+'</button>'}).join('');}
 function calNav(d){calM+=d;if(calM<0){calM=11;calY--}if(calM>11){calM=0;calY++}
- const sp=parts(selDay);
- if(sp.m!==calM||sp.y!==calY){selDay=(calY===parts(TODAY).y&&calM===parts(TODAY).m)?TODAY:Date.UTC(calY,calM,1)/DAYMS}
+ const t=parts(TODAY);
+ selDay=(calY===t.y&&calM===t.m)?TODAY:null;
  renderCalendar(d)}
 
 /* ================= HARI PENTING: CRUD UI ================= */
@@ -864,14 +873,15 @@ function helpSheet(){const rows=C.ps.map((p,i)=>{const gap=i>0?d2n(p.start)-d2n(
  '<div class="help-sec"><label>'+ic('cake')+'Hari Penting & kategorinya</label><div class="help-leg">'+
  EVENT_CATS.map(c=>'<div class="row"><i style="background:'+c.color+';border-radius:50%"></i><span><b>'+c.em+' '+c.label+'</b> — titik warna ini di kalender.</span></div>').join('')+
  '<div class="row"><i style="background:var(--ink3)"></i><span>Tandai <b>Ulang setiap tahun</b> untuk ulang tahun & hari jadi agar muncul otomatis tiap tahun. Kelola lewat <b>Kalender → Hari Penting → Kelola Semua</b>.</span></div></div></div>'+
- '<div class="help-sec"><label>'+ic('cal')+'Arti warna di kalender</label><div class="help-leg">'+
+ '<div class="help-sec"><label>'+ic('cal')+'Arti warna & penanda di kalender</label><div class="help-leg">'+
+ '<div class="row"><i style="background:var(--amber);border-radius:50%"></i><span><b>Angka dalam bulatan kuning</b> — <b>hari ini</b>. Hanya satu tanggal yang punya bulatan ini.</span></div>'+
+ '<div class="row"><i style="background:var(--surface2);box-shadow:0 0 0 2px var(--violet)"></i><span><b>Garis ungu di sekeliling kotak</b> — tanggal yang <b>sedang dipilih</b>. Pindah bulan tidak memilih tanggal otomatis; ketuk tanggal untuk memilihnya.</span></div>'+
  '<div class="row"><i style="background:var(--grad-brand)"></i><span><b>Merah muda penuh</b> — hari haid yang kamu catat (aktual).</span></div>'+
  '<div class="row"><i style="background:var(--rose-soft);border:1.5px dashed var(--rose)"></i><span><b>Garis putus-putus</b> — perkiraan haid berikutnya (estimasi).</span></div>'+
  '<div class="row"><i style="background:var(--teal-soft);border:1.5px solid var(--teal)"></i><span><b>Hijau toska</b> — masa subur (5 hari sebelum + 1 hari sesudah ovulasi).</span></div>'+
- '<div class="row"><i style="background:var(--violet-soft);box-shadow:inset 0 0 0 2px var(--violet)"></i><span><b>Cincin ungu + ✦</b> — perkiraan hari ovulasi.</span></div>'+
- '<div class="row"><i style="background:var(--amber);border-radius:50%"></i><span><b>Titik kuning</b> — ada catatan harian.</span></div>'+
+ '<div class="row"><i style="background:var(--violet-soft);box-shadow:inset 0 0 0 2px var(--violet)"></i><span><b>Cincin ungu di dalam kotak + ✦</b> — perkiraan hari ovulasi.</span></div>'+
+ '<div class="row"><i style="background:var(--amber);border-radius:50%"></i><span><b>Titik kuning kecil</b> — ada catatan harian di tanggal itu.</span></div>'+
  '<div class="row"><i style="background:linear-gradient(90deg,var(--magenta) 0 33%,var(--teal) 33% 66%,var(--violet) 66% 100%);border-radius:50%"></i><span><b>Titik berwarna lain</b> — hari penting sesuai kategorinya (maks. 2 titik per tanggal).</span></div>'+
- '<div class="row"><i style="background:transparent;border:2px solid var(--amber)"></i><span><b>Garis kuning</b> — hari ini. <b>Garis ungu</b> — tanggal terpilih.</span></div>'+
  '<div class="row"><i style="background:var(--ink3)"></i><span>Kalender memakai <b>tanggal Masehi</b>. Hari pertama kalender (Minggu/Senin) bisa diatur di Pengaturan.</span></div></div></div>'+
  '<div class="help-sec"><label>'+ic('flower')+'Memahami 4 fase</label><div class="help-phases">'+
  '<div class="hp"><span class="em">🌸</span><span><b>Menstruasi</b> — haid berlangsung; energi cenderung rendah, perbanyak istirahat.</span></div>'+
