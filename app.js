@@ -1,10 +1,10 @@
 /* ============================================================
-   SIKLUSKU v1.6.0 — application logic (root: app.js)
+   SIKLUSKU v1.6.1 — application logic (root: app.js)
    • Data awal = riwayat haid nyata 31 Jul – 10 Des 2026
    • Tips self-care = rotasi harian otomatis (31 tips)
    • Kunci PIN default 1234 (info hanya saat masih default)
    • Hari Penting: 6 kategori + CRUD penuh oleh pengguna
-   • Pengembang: IBDIGITAL ID — support QRIS & pengaduan email
+   • Pengembang IBDIGITAL ID: logo.webp, support QRIS, pengaduan email
    • Kalender Masehi saja (fitur Hijriah dihapus)
    ============================================================ */
 (function(){'use strict';
@@ -37,11 +37,11 @@ const isDesk=()=>matchMedia('(min-width:1024px)').matches;
 const vibrate=()=>{try{if(S.haptics&&navigator.vibrate)navigator.vibrate(12)}catch(e){}};
 const isLocked=()=>$('#lockRoot').classList.contains('open');
 const LOGO='<img src="icon.svg" alt="" class="wel-logo">';
-const VER='1.6.0';
+const VER='1.6.1';
 
 /* ================= PENGEMBANG ================= */
-const DEV={name:'IBDIGITAL ID',site:'https://www.ibdigital.web.id',siteLabel:'www.ibdigital.web.id',email:'admin@ibdigital.web.id'};
-const QRIS_SOURCES=['qris.wepb','qris.webp','qris.png','qris.jpg','qris.jpeg'];
+const DEV={name:'IBDIGITAL ID',site:'https://www.ibdigital.web.id',siteLabel:'www.ibdigital.web.id',email:'admin@ibdigital.web.id',logo:'logo.webp'};
+const QRIS_SOURCES=['qris.webp','qris.wepb','qris.png','qris.jpg','qris.jpeg'];
 const DEFAULT_PIN='1234';
 const WEAK_PINS=['0000','1111','2222','1234','4321','1212'];
 const pinIsDefault=()=>!!S.pinIsDefault;
@@ -252,7 +252,7 @@ function applyPrefs(){const th=S.theme==='system'?(mqDark.matches?'dark':'light'
  const pb=$('#privBtn');pb.setAttribute('aria-pressed',S.discreet);pb.innerHTML=ic(S.discreet?'eyeOff':'eye','sm');}
 try{mqDark.addEventListener('change',()=>{if(S.theme==='system')applyPrefs()})}catch(e){try{mqDark.addListener(()=>{if(S.theme==='system')applyPrefs()})}catch(e2){}}
 
-/* ================= TOASTS ================= */
+/* ================= TOASTS & CLIPBOARD ================= */
 function toast(msg,type,action,dur){type=type||'ok';dur=dur||(action?8000:4200);const box=$('#toasts');
  while(box.children.length>=3)box.firstChild.remove();
  const icons={ok:'check',warn:'alert',err:'alert',info:'info'};
@@ -276,6 +276,7 @@ function openSheet(html,opts){opts=opts||{};const root=$('#sheetRoot');
  if(!root.classList.contains('open'))lastFocus=document.activeElement;
  root.innerHTML='<div class="scrim" data-action="sheet-close"></div><div class="sheet'+(opts.drawer?' drawer':'')+(opts.wide?' wide':'')+'" role="dialog" aria-modal="true">'+(opts.drawer?'':'<div class="sheet-handle"></div>')+html+'</div>';
  root.classList.remove('closing');root.classList.add('open');document.documentElement.classList.add('sheet-open');
+ initDevLogos(root);
  const f=root.querySelector('[autofocus]')||root.querySelector('.btn-icon[data-action="sheet-close"]');if(f)setTimeout(()=>f.focus(),60);}
 function closeSheet(){const root=$('#sheetRoot');if(!root.classList.contains('open'))return;
  if(TMP.pinMode){TMP.pinMode=null;const sw=$('#swPin');if(sw)sw.checked=S.pinEnabled}
@@ -507,8 +508,8 @@ function loadQris(){const img=$('#qrisImg'),st=$('#qrisState');if(!img||!st)retu
  const fail=()=>{img.hidden=true;st.hidden=false;st.className='qris-state empty';
   st.innerHTML='<b>QRIS belum tersedia</b>Untuk sementara, kamu bisa mendukung atau bertanya lewat kontak resmi '+DEV.name+'.';
   TMP.qrisSrc=null;
-  const dl=$('[data-action="qris-download"]'),sh=$('[data-action="qris-share"]');
-  if(dl)dl.disabled=true;if(sh)sh.disabled=true;};
+  const d=$('[data-action="qris-download"]'),s=$('[data-action="qris-share"]');
+  if(d)d.disabled=true;if(s)s.disabled=true;};
  const next=()=>{if(i>=QRIS_SOURCES.length){fail();return}img.src=QRIS_SOURCES[i++]};
  img.addEventListener('load',()=>{st.hidden=true;img.hidden=false;TMP.qrisSrc=img.getAttribute('src')});
  img.addEventListener('error',next);
@@ -516,7 +517,7 @@ function loadQris(){const img=$('#qrisImg'),st=$('#qrisState');if(!img||!st)retu
 async function qrisBlob(){if(!TMP.qrisSrc)return null;
  try{const r=await fetch(TMP.qrisSrc,{cache:'force-cache'});if(!r.ok)return null;
   const b=await r.blob();const ext=(TMP.qrisSrc.split('.').pop()||'webp').toLowerCase();
-  const type=b.type&&b.type.startsWith('image/')?b.type:(ext==='png'?'image/png':ext==='jpg'||ext==='jpeg'?'image/jpeg':'image/webp');
+  const type=b.type&&b.type.startsWith('image/')?b.type:(ext==='png'?'image/png':(ext==='jpg'||ext==='jpeg')?'image/jpeg':'image/webp');
   return{blob:b,name:'qris-ibdigital-id.'+(ext==='wepb'?'webp':ext),type}}catch(e){return null}}
 async function qrisDownload(){const f=await qrisBlob();
  if(!f){toast('Gambar QRIS belum tersedia untuk diunduh.','warn');return}
@@ -695,7 +696,7 @@ function syncSettings(){$('#setName').value=S.name;
  $('#numCycle').value=S.cycleLen;$('#numPeriod').value=S.periodLen;$('#numLuteal').value=S.luteal;
  $('#numCycle').disabled=S.autoCycle;$('#cycleHint').textContent=S.autoCycle?'Otomatis dari riwayatmu ('+C.avgCycle+' hari saat ini). Matikan untuk mengatur manual.':'Umumnya 21–35 hari. Dipakai saat riwayat belum cukup.';
  $('#notifHint').style.opacity=S.showPredict?1:.5;
- syncPinUI();permChip();updateDataMeta();renderSymOrder();
+ syncPinUI();permChip();updateDataMeta();renderSymOrder();initDevLogos();
  $('#sideHello').textContent=S.name?('Hai, '+S.name+' '+S.avatar):'Hai! 🌸';
  const inst=standalone();
  $('#sideInstall').style.display=inst?'none':'';
@@ -830,7 +831,18 @@ function quickSheet(){openSheet(sheetHead('Catat Cepat','Pilih yang ingin kamu c
  '<button class="quick-opt" data-action="quick-note"><span class="qi" style="background:var(--grad-violet)">'+ic('note')+'</span><span><b>Catatan Harian</b><span>Mood, gejala & jurnal singkat hari ini</span></span>'+ic('chevR','sm')+'</button>'+
  '<button class="quick-opt" data-action="quick-range"><span class="qi" style="background:var(--grad-teal)">'+ic('cal')+'</span><span><b>Tambah Periode (Rentang)</b><span>Catat haid lampau dengan tanggal mulai–selesai</span></span>'+ic('chevR','sm')+'</button>'+
  '<button class="quick-opt" data-action="quick-event"><span class="qi" style="background:var(--grad-magenta)">'+ic('cake')+'</span><span><b>Tambah Hari Penting</b><span>Ulang tahun, hari jadi, libur & jadwal medis</span></span>'+ic('chevR','sm')+'</button>');}
-function devBlockHTML(){return '<div class="dev-card"><div class="dev-top"><span class="dev-logo" aria-hidden="true">IB</span><div class="dev-id"><div class="eyebrow">Dikembangkan oleh</div><b class="dev-name">'+DEV.name+'</b><a class="dev-link" href="'+DEV.site+'" target="_blank" rel="noopener noreferrer">'+DEV.siteLabel+ic('external','sm')+'</a></div></div>'+
+function devLogoHTML(){return '<span class="dev-logo"><span class="dev-logo-fb" aria-hidden="true">IB</span><img src="'+DEV.logo+'" alt="Logo '+DEV.name+'" width="52" height="52"></span>';}
+function initDevLogos(root){
+ ((root||document).querySelectorAll('.dev-logo img')).forEach(img=>{
+  if(img.dataset.bound)return;img.dataset.bound='1';
+  const box=img.closest('.dev-logo');if(!box)return;
+  const ok=()=>{if(img.naturalWidth>0)box.classList.add('ok')};
+  const bad=()=>{img.hidden=true;box.classList.remove('ok')};
+  img.addEventListener('load',ok);
+  img.addEventListener('error',bad);
+  if(img.complete){img.naturalWidth>0?ok():bad()}
+ });}
+function devBlockHTML(){return '<div class="dev-card"><div class="dev-top">'+devLogoHTML()+'<div class="dev-id"><div class="eyebrow">Dikembangkan oleh</div><b class="dev-name">'+DEV.name+'</b><a class="dev-link" href="'+DEV.site+'" target="_blank" rel="noopener noreferrer">'+DEV.siteLabel+ic('external','sm')+'</a></div></div>'+
  '<div class="dev-actions"><button class="btn primary sm" data-action="support">'+ic('heart','sm')+'Support QRIS</button><button class="btn ghost sm" data-action="report">'+ic('mail','sm')+'Pengaduan & Saran</button></div>'+
  '<div class="dev-contact">'+ic('mail','sm')+'<div class="dc-txt"><span>Email resmi</span><a href="mailto:'+DEV.email+'">'+DEV.email+'</a></div><button class="btn-icon" data-action="copy-email" aria-label="Salin alamat email">'+ic('copy','sm')+'</button></div></div>';}
 function helpSheet(){const rows=C.ps.map((p,i)=>{const gap=i>0?d2n(p.start)-d2n(C.ps[i-1].start):null;
@@ -1215,6 +1227,7 @@ setInterval(()=>{
 load();applyPrefs();compute();renderAll();switchView(['home','calendar','analytics','settings'].includes(UI.view)?UI.view:'home');
 $('#histSearch').value=UI.hist.q||'';
 $$('.verSpan').forEach(e=>e.textContent=VER);
+initDevLogos();
 makeAppleIcon();registerSW();
 if(S.pinEnabled)showLock();
 setTimeout(checkReminders,1500);
