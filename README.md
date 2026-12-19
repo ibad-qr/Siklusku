@@ -1,56 +1,63 @@
-# 🌸 Siklusku — Aplikasi Pencatatan Haid (PWA)
+# 🌸 Siklusku — Pencatatan Haid, Prediksi Siklus & Hari Penting (PWA)
 
-Mobile-first, rapi di semua perangkat, privat 100% (data hanya di browser),
-offline-first, siap dipasang di Android & iOS.
+Mobile-first, rapi di semua perangkat, **privat 100%** (data hanya di browser),
+offline-first, siap dipasang di Android & iOS. **Siap deploy ke Vercel.**
 
-## 🔑 PIN default: 1234 (v1.4.0)
-Kunci PIN **aktif sejak pertama kali aplikasi dibuka**, memakai **PIN default `1234`**.
-Informasinya ditampilkan jelas di banyak tempat, jadi tidak perlu menebak:
-
-| Lokasi | Informasi yang tampil |
-|---|---|
-| **Layar kunci** | Kartu “PIN DEFAULT APLIKASI INI” dengan angka **1 2 3 4** besar + petunjuk ganti PIN |
-| **Layar kunci (salah PIN)** | Pesan “PIN salah — coba 1234 (default)” |
-| **Beranda** | Banner kuning: “Kunci PIN masih 1234 (default)” + tombol **Ganti PIN** (bisa ditutup) |
-| **Pengaturan → Privasi & Keamanan** | Badge status **PIN default 1234 aktif** / **PIN pribadi aktif** / **nonaktif** + penjelasan |
-| **Layar sambutan** | Baris “Kunci PIN: 1234 (default)” + peringatan untuk menggantinya |
-| **Panduan (tombol ⓘ)** | Bagian khusus “Kunci PIN — baca dulu”: cara masuk, ganti, kembali ke default, lupa PIN |
-| **Sheet ganti PIN** | Label “PIN saat ini — default 1234” + peringatan bila PIN baru mudah ditebak |
-| **Toast setelah terbuka** | “Terbuka 🔓 PIN masih default 1234 — bisa diganti di Pengaturan” |
-
-Perilaku:
-- **Ganti PIN** → PIN pribadi 4 digit (hash SHA-256 + salt). Setelah itu `1234` **tidak berlaku**
-  dan layar kunci berhenti menampilkan angka PIN.
-- **Pakai PIN default 1234** → kembali ke default (perlu PIN pribadi saat ini).
-- **Nonaktifkan kunci** → perlu PIN saat ini; aplikasi terbuka tanpa PIN.
-- **Lupa PIN?** → jika masih default, layar menjelaskan bahwa `1234` masih bisa dipakai;
-  jika sudah PIN pribadi, satu-satunya jalan adalah **reset data** (permanen, kembali ke data awal).
-- Kunci muncul saat aplikasi dibuka dan setelah **>30 detik** di latar belakang.
-- PIN pribadi **tidak** ikut diekspor/diimpor; cadangan selalu kembali ke status default.
-- Migrasi: pengguna versi lama yang belum punya PIN akan otomatis memakai default `1234`;
-  yang sudah punya PIN pribadi tetap memakai PIN pribadinya.
-
-> Kunci PIN adalah pelindung privasi ringan di perangkat — **bukan enkripsi**. Selama masih
-> memakai `1234`, siapa pun yang membuka aplikasi bisa masuk. Aplikasi menyarankan ganti PIN.
-
-## Struktur file
-├── index.html # markup saja
-├── css/styles.css # gaya mobile-first (base → 480 → 640 → 1024)
-├── js/app.js # seluruh logika + data awal + PIN
-├── manifest.webmanifest # PWA manifest
+## Struktur file — semua di ROOT (tanpa folder)
+├── index.html # markup
+├── style.css # seluruh gaya (mobile-first: base → 480 → 640 → 1024)
+├── app.js # seluruh logika + data awal
+├── manifest.webmanifest # PWA manifest + 4 shortcut
 ├── sw.js # service worker (offline & update)
 ├── icon.svg # SATU ikon: favicon + logo header/sidebar + ikon instal
 ├── icon-maskable.svg # varian maskable dari ikon yang sama
-├── vercel.json # header deploy Vercel
+├── og-image.svg # kartu share 1200×630 untuk promosi
+├── robots.txt # SEO
+├── vercel.json # header keamanan + cache + MIME
 └── README.md
 
-## Tips Self-Care
-Rotasi **harian otomatis**: indeks = hari-dalam-tahun % 31. Satu tips per hari, berganti sendiri
-saat hari berganti, tetap sama sepanjang hari itu, dan semua 31 tips terpakai dalam sebulan.
-Kartu menampilkan `Tips n/31`, label “Berganti otomatis setiap hari”, dan hitung mundur
-`tips baru dalam Xj Ym`. Tidak ada tombol acak.
 
-## Data awal (nyata, dari kalender pengguna)
+## ✨ Baru: Hari Penting dengan kategori (CRUD penuh)
+Titik berwarna di kalender kini berasal dari data yang **bisa kamu kelola sendiri**.
+
+**6 kategori** (warna berbeda, tetap terbaca lewat emoji + label):
+| Kategori | Emoji | Warna |
+|---|---|---|
+| Ulang Tahun | 🎂 | magenta |
+| Hari Spesial | 💞 | rose |
+| Libur Nasional | 🇮🇩 | red |
+| Keagamaan | 🕌 | teal |
+| Jadwal Medis | 🩺 | blue |
+| Pribadi | ⭐ | violet |
+
+**Cara pakai**
+- **Tambah:** Kalender → kartu *Hari Penting* → **Tambah**, atau tombol **＋** → *Tambah Hari Penting*,
+  atau panel *Hari Terpilih* → **Tambah Hari Penting di Sini** (tanggal otomatis terisi).
+- **Kelola Semua:** Kalender → *Kelola Semua Hari Penting* (juga ada di sidebar & Pengaturan → Data).
+  Di dalamnya: **cari** (judul/kategori/tanggal), **filter kategori**, **urutkan** (Terdekat / A–Z / Per kategori),
+  **edit** (ketuk baris), **hapus** (ikon tempat sampah) — semuanya live, dengan **Urungkan** setelah hapus.
+- **Ulang setiap tahun:** centang saat menambah/edit → acara muncul otomatis tiap tahun (ulang tahun, hari jadi).
+- **Validasi:** judul wajib ≤60 karakter; tanggal wajib valid (1900–2100, boleh lampau atau mendatang);
+  kategori wajib; catatan ≤140 karakter dengan penghitung; tolak duplikat judul+tanggal dengan pesan jelas.
+- **Ekspor .ics** kini menyertakan hari penting (dengan `RRULE:FREQ=YEARLY` untuk acara tahunan).
+- **Ekspor/impor .json** menyertakan hari penting; impor membersihkan kategori tak dikenal & duplikat.
+
+## 🔑 PIN default: 1234
+Kunci PIN aktif sejak pertama dibuka memakai **1234**. Info jelas di layar kunci (selama masih default),
+banner Beranda, badge + penjelasan di Pengaturan → Privasi & Keamanan, layar sambutan, dan panduan ⓘ.
+- **Ganti PIN** → PIN pribadi (hash SHA-256 + salt). `1234` tidak berlaku lagi dan **layar kunci tidak
+  menampilkan kotak info PIN apa pun**.
+- **Pakai PIN default 1234** → kembali ke default (perlu PIN saat ini).
+- **Lupa PIN pribadi** → reset data (permanen, kembali ke data awal).
+- PIN pribadi tidak ikut diekspor/diimpor.
+
+## 🗓️ Kalender anti-tumpang-tindih
+Sel tanggal memakai tinggi tetap per breakpoint (46 → 50 → 58 → 62 px) dengan 7 kolom cair.
+Isi sel = 3 baris terpisah: angka Masehi → angka Hijriah → baris penanda (✦ ovulasi, titik catatan,
+maks. 2 titik hari penting berwarna kategori). Tidak ada elemen absolut yang menimpa angka,
+`overflow:hidden` per sel, dan font `clamp()` — aman dari 320 px sampai desktop lebar.
+
+## Data awal (nyata)
 | Periode | Durasi | Jarak siklus |
 |---|---|---|
 | 31 Jul – 6 Agu 2026 | 7 hari | – |
@@ -60,32 +67,30 @@ Kartu menampilkan `Tips n/31`, label “Berganti otomatis setiap hari”, dan hi
 | 5 – 12 Nov 2026 | 8 hari | 25 hari |
 | 2 – 10 Des 2026 | 9 hari | 27 hari |
 
-Rata-rata siklus **25 hari**, rata-rata haid **8 hari**, variasi 3 hari → **Teratur**.
-Disertai 34 catatan harian (aliran, mood, gejala).
-
-**Hari penting** (titik hijau): 17 Agu — Proklamasi Kemerdekaan RI (tahunan) •
-25 Agu — Maulid Nabi Muhammad SAW • 9 Okt — Ulang Tahun (tahunan) • 10 Okt — Happy Birthday (tahunan).
-
-**Tanggal Hijriah** tampil di kalender (angka kecil + rentang bulan di judul), bisa dimatikan
-lewat chip 🌙 atau Pengaturan. Dihitung dengan Intl (islamic-umalqura); bila browser tidak
-mendukung, fitur sembunyi otomatis.
+Rata-rata siklus **25 hari**, haid **8 hari**, variasi 3 hari → **Teratur**. Plus 34 catatan harian
+dan 4 hari penting (17 Agu, 25 Agu, 9 & 10 Okt).
 
 ## Fitur lain
-Cincin fase, prediksi haid / masa subur / ovulasi, kalender multi-layer + geser bulan, analitik
-(grafik siklus & durasi, gejala tersering, peta mood, riwayat: cari/filter/urut, pilih massal,
-tampilan tersimpan, drawer detail), panduan 3 langkah & tombol ⓘ, undo, ekspor/impor JSON & .ics,
-mode privat, tema/ukuran teks, pengingat lokal, urutan gejala drag.
+Cincin fase, prediksi haid/masa subur/ovulasi, kalender multi-layer + geser bulan + Hijriah,
+analitik (grafik siklus & durasi dengan pita normal, gejala tersering, peta mood, riwayat:
+cari/filter/urut, pilih massal, tampilan tersimpan, drawer detail), tips self-care rotasi harian
+otomatis + hitung mundur, panduan 3 langkah & tombol ⓘ, undo untuk semua tindakan hapus,
+ekspor/impor JSON & .ics, mode privat, tema/ukuran teks/kurangi animasi, pengingat lokal,
+urutan gejala drag, PIN + auto-lock 30 detik.
 
 ## Deploy ke Vercel
-1. Taruh semua file sesuai struktur di atas di root repo (statis, tanpa build).
-2. `vercel` atau impor repo di vercel.com → Framework: **Other**.
-3. HTTPS otomatis → PWA langsung bisa diinstal.
+1. Taruh **semua file di root repo** (statis, tanpa build).
+2. `vercel` — atau impor repo di vercel.com → Framework: **Other**, Build Command: kosong,
+   Output Directory: kosong.
+3. HTTPS otomatis → PWA bisa diinstal, service worker aktif.
 
-> Sudah pernah instal versi lama? Service worker v1.4.0 menawarkan **“Muat ulang”** lewat
-> notifikasi dalam aplikasi agar aset terbaru langsung dipakai.
+**Keamanan yang sudah dipasang di `vercel.json`:** CSP ketat (self + Google Fonts),
+`X-Content-Type-Options: nosniff`, `Referrer-Policy`, `X-Frame-Options: SAMEORIGIN`,
+`Permissions-Policy` (kamera/mikro/geo mati), MIME benar untuk CSS/JS/manifest/SVG,
+dan `sw.js` tanpa cache agar update langsung sampai.
 
 ## Lokal
-`npx serve .` → buka http://localhost:3000 (service worker & PIN hash butuh http/https).
+`npx serve .` → buka http://localhost:3000 (service worker & hash PIN butuh http/https).
 
 ## Instal di HP
 - Android/Chrome: tombol **Pasang** di aplikasi / menu ⋮ → Instal aplikasi.
