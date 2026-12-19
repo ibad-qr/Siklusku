@@ -3,9 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Siklusku — Pencatatan Haid & Prediksi Siklus</title>
-<meta name="description" content="Siklusku: catat haid, gejala, dan mood; prediksi siklus, masa subur & ovulasi. Kalender Hijriah, hari penting, 100% privat di perangkatmu, bisa dipasang & offline.">
+<title>Siklusku — Pencatatan Haid, Prediksi Siklus & Hari Penting</title>
+<meta name="description" content="Siklusku: catat haid, gejala & mood, prediksi siklus, masa subur dan ovulasi, kalender Hijriah, plus hari penting buatanmu sendiri. 100% privat di perangkat, bisa dipasang & dipakai offline.">
+<meta name="robots" content="index,follow,max-image-preview:large">
 <meta name="theme-color" content="#FFF6F1" id="metaTheme">
+<meta name="color-scheme" content="light dark">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" id="appleIcon" href="icon.svg">
@@ -14,9 +16,19 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Siklusku">
 <meta name="application-name" content="Siklusku">
-<meta property="og:title" content="Siklusku — Pencatatan Haid">
-<meta property="og:description" content="Pahami siklusmu. Privat, offline, dan bisa dipasang di HP.">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="Siklusku">
+<meta property="og:locale" content="id_ID">
+<meta property="og:title" content="Siklusku — Pencatatan Haid & Prediksi Siklus">
+<meta property="og:description" content="Pahami siklusmu: fase, prediksi haid, masa subur, ovulasi, dan hari penting. Privat, offline, bisa dipasang di HP.">
+<meta property="og:image" content="og-image.svg">
+<meta property="og:image:type" content="image/svg+xml">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Siklusku — Pencatatan Haid & Prediksi Siklus">
+<meta name="twitter:description" content="Pahami siklusmu. Privat, offline, dan bisa dipasang di HP.">
+<meta name="twitter:image" content="og-image.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -68,6 +80,8 @@
 <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></symbol>
 <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M7 4h10v16l-5-3.4L7 20V4Z"/></symbol>
 <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+<symbol id="i-cake" viewBox="0 0 24 24"><path d="M4 20h16M4 20v-6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v6"/><path d="M4 16c2 1.4 4 1.4 6 0s4-1.4 6 0 2 1.2 4 .4M12 12V8"/><circle cx="12" cy="6" r="1.2"/></symbol>
+<symbol id="i-repeat" viewBox="0 0 24 24"><path d="M4 9a5 5 0 0 1 5-5h8l-2.5-2.5M20 15a5 5 0 0 1-5 5H7l2.5 2.5"/><path d="M17 4l-2.5 2.5M7 20l2.5-2.5"/></symbol>
 </defs></svg>
 
 <div id="app">
@@ -83,6 +97,7 @@
     </nav>
     <div class="side-actions">
       <button class="btn primary block" data-action="quick-fab"><svg class="ic sm"><use href="#i-plus"/></svg>Catat Cepat</button>
+      <button class="btn ghost block" data-action="evt-manage"><svg class="ic sm"><use href="#i-cake"/></svg>Hari Penting</button>
       <button class="btn ghost block" data-action="help"><svg class="ic sm"><use href="#i-info"/></svg>Cara Pakai</button>
     </div>
     <div class="side-install" id="sideInstall">
@@ -90,7 +105,7 @@
       <p>Akses cepat, layar penuh & bisa offline.</p>
       <button class="btn primary sm block" data-action="install"><svg class="ic sm"><use href="#i-down"/></svg>Pasang Aplikasi</button>
     </div>
-    <div class="side-foot"><svg class="ic sm"><use href="#i-shield"/></svg><span>100% privat • data di perangkatmu<br>v<span class="verSpan">1.4.0</span></span></div>
+    <div class="side-foot"><svg class="ic sm"><use href="#i-shield"/></svg><span>100% privat • data di perangkatmu<br>v<span class="verSpan">1.5.0</span></span></div>
   </aside>
 
   <!-- ===== TOPBAR (mobile) ===== -->
@@ -112,10 +127,13 @@
       <section class="view" id="view-calendar" role="tabpanel" aria-label="Kalender">
         <div class="page-head">
           <div><div class="eyebrow">Kalender Siklus</div><h1>Peta bulanmu</h1></div>
-          <div class="actions"><button class="btn ghost sm" data-action="cal-today"><svg class="ic sm"><use href="#i-target"/></svg>Bulan Ini</button></div>
+          <div class="actions">
+            <button class="btn ghost sm" data-action="evt-add"><svg class="ic sm"><use href="#i-cake"/></svg>Hari Penting</button>
+            <button class="btn ghost sm" data-action="cal-today"><svg class="ic sm"><use href="#i-target"/></svg>Bulan Ini</button>
+          </div>
         </div>
         <div class="cal-layout">
-          <div class="card">
+          <div class="card cal-card">
             <div class="cal-head">
               <button class="btn-icon" data-action="cal-prev" aria-label="Bulan sebelumnya"><svg class="ic"><use href="#i-chevL"/></svg></button>
               <div class="cal-title"><h2 id="calTitle">—</h2><div class="cal-hijri" id="calHijri"></div></div>
@@ -132,19 +150,26 @@
               <div class="legend" id="legendRow">
                 <button class="lg-chip" data-action="cal-legend" data-key="act" aria-pressed="true"><i style="background:var(--grad-brand)"></i>Haid Aktual</button>
                 <button class="lg-chip" data-action="cal-legend" data-key="pred" aria-pressed="true"><i style="background:var(--rose-soft);border:1.5px dashed var(--rose)"></i>Prediksi Haid</button>
-                <button class="lg-chip" data-action="cal-legend" data-key="fert" aria-pressed="true"><i style="background:var(--teal)"></i>Masa Subur</button>
-                <button class="lg-chip" data-action="cal-legend" data-key="ovu" aria-pressed="true"><i style="background:var(--violet)"></i>Hari Ovulasi</button>
+                <button class="lg-chip" data-action="cal-legend" data-key="fert" aria-pressed="true"><i style="background:var(--teal-soft);border:1.5px solid var(--teal)"></i>Masa Subur</button>
+                <button class="lg-chip" data-action="cal-legend" data-key="ovu" aria-pressed="true"><i style="background:var(--violet-soft);box-shadow:inset 0 0 0 2px var(--violet)"></i>Ovulasi ✦</button>
                 <button class="lg-chip" data-action="cal-legend" data-key="note" aria-pressed="true"><i style="background:var(--amber);border-radius:50%"></i>Ada Catatan</button>
-                <button class="lg-chip" data-action="cal-legend" data-key="evt" aria-pressed="true"><i style="background:var(--green);border-radius:50%"></i>Hari Penting</button>
+                <button class="lg-chip" data-action="cal-legend" data-key="evt" aria-pressed="true"><i style="background:linear-gradient(90deg,var(--magenta) 0 33%,var(--teal) 33% 66%,var(--violet) 66% 100%);border-radius:50%"></i>Hari Penting</button>
               </div>
             </div>
           </div>
           <div class="cal-side">
             <div class="card side-day" id="calSide"></div>
             <div class="card">
+              <div class="card-head"><svg class="ic"><use href="#i-cake"/></svg><h2>Hari Penting</h2>
+                <button class="btn soft sm" data-action="evt-add"><svg class="ic sm"><use href="#i-plus"/></svg>Tambah</button>
+              </div>
+              <div id="evtMonth"></div>
+              <div class="cat-chips" id="evtCatLegend"></div>
+              <button class="btn ghost sm block btn-mt" data-action="evt-manage"><svg class="ic sm"><use href="#i-bookmark"/></svg>Kelola Semua Hari Penting</button>
+            </div>
+            <div class="card">
               <div class="card-head"><svg class="ic"><use href="#i-chart"/></svg><h2>Ringkasan Bulan</h2></div>
               <div class="cal-stats" id="calStats"></div>
-              <div id="calEvents"></div>
               <button class="btn ghost sm block btn-mt" data-action="cal-today"><svg class="ic sm"><use href="#i-target"/></svg>Kembali ke Bulan Ini</button>
             </div>
           </div>
@@ -162,12 +187,12 @@
           <div id="insightBox"></div>
           <div class="charts-2">
             <div class="card chart-box">
-              <div class="card-head"><h2>Panjang Siklus</h2><span class="badge teal">21–35 hr</span></div>
+              <div class="card-head"><svg class="ic"><use href="#i-chart"/></svg><h2>Panjang Siklus</h2><span class="badge teal">21–35 hr</span></div>
               <div class="tiny chart-sub">Jarak antar hari pertama haid</div>
               <div id="chartCycle"></div>
             </div>
             <div class="card chart-box">
-              <div class="card-head"><h2>Durasi Haid</h2><span class="badge teal">3–8 hr</span></div>
+              <div class="card-head"><svg class="ic"><use href="#i-drop"/></svg><h2>Durasi Haid</h2><span class="badge teal">3–8 hr</span></div>
               <div class="tiny chart-sub">Jumlah hari per periode</div>
               <div id="chartDur"></div>
             </div>
@@ -301,7 +326,7 @@
           <div class="card privacy-card set-privasi">
             <div class="card-head"><svg class="ic ic-teal"><use href="#i-shield"/></svg><h2>Privasi & Keamanan</h2><span class="badge gray" id="pinState">—</span></div>
             <p class="sub"><b class="b-ink">100% lokal.</b> Tanpa akun, tanpa server, tanpa pelacak. Semua data hanya di browser perangkat ini.</p>
-            <div class="pin-callout" id="pinCallout">
+            <div class="pin-callout">
               <div class="pc-head"><svg class="ic sm"><use href="#i-key"/></svg><b>PIN default aplikasi: <span class="pc-code">1234</span></b></div>
               <p class="pin-desc" id="pinDesc">—</p>
             </div>
@@ -319,6 +344,7 @@
           <div class="card set-data">
             <div class="card-head"><svg class="ic"><use href="#i-down"/></svg><h2>Data & Cadangan</h2></div>
             <div class="data-actions">
+              <button class="btn ghost block" data-action="evt-manage"><svg class="ic sm"><use href="#i-cake"/></svg>Kelola Hari Penting</button>
               <button class="btn ghost block" data-action="export-json"><svg class="ic sm"><use href="#i-down"/></svg>Ekspor Cadangan (.json)</button>
               <button class="btn ghost block" data-action="export-ics"><svg class="ic sm"><use href="#i-cal"/></svg>Ekspor Prediksi ke Kalender (.ics)</button>
               <button class="btn ghost block" data-action="import-open"><svg class="ic sm"><use href="#i-up"/></svg>Impor Cadangan (.json)</button>
@@ -335,7 +361,7 @@
           <div class="card set-tentang">
             <div class="card-head"><svg class="ic"><use href="#i-phone"/></svg><h2>Aplikasi & Tentang</h2></div>
             <div id="installArea" class="install-area"></div>
-            <p class="sub">Siklusku v<span class="verSpan">1.4.0</span> — pencatatan haid yang privat, offline-first, dan bisa dipasang di Android & iOS. Dibuat dengan 🌸 untuk semua yang ingin memahami tubuhnya.</p>
+            <p class="sub">Siklusku v<span class="verSpan">1.5.0</span> — pencatatan haid yang privat, offline-first, dan bisa dipasang di Android & iOS. Dibuat dengan 🌸 untuk semua yang ingin memahami tubuhnya.</p>
             <div class="insight amber insight-mt"><svg class="ic"><use href="#i-info"/></svg><div><b>Catatan medis:</b> prediksi adalah estimasi statistik, bukan diagnosis atau kontrasepsi yang andal. Tanggal Hijriah dihitung otomatis dan bisa berbeda ±1 hari dengan kalender setempat. Konsultasikan ke tenaga medis untuk keluhan atau keputusan kesehatan.</div></div>
             <div class="about-foot">Siklusku menyimpan seluruh data secara pribadi di browser perangkat Anda. 💜</div>
           </div>
