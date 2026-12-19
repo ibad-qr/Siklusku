@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+# Siklusku — aplikasi pencatatan haid yang privat & offline-first.
+# Semua data pengguna disimpan lokal di browser, tidak ada di server.
