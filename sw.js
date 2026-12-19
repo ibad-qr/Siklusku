@@ -1,5 +1,5 @@
 /* Siklusku Service Worker — offline-first app shell (root paths) */
-const VERSION = 'siklusku-v1.5.0';
+const VERSION = 'siklusku-v1.6.0';
 const SHELL = VERSION + '-shell';
 const RT = VERSION + '-rt';
 const PRECACHE = [
@@ -49,7 +49,7 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // Aset same-origin & font Google: stale-while-revalidate
+  // Aset same-origin (termasuk QRIS) & font Google: stale-while-revalidate
   const isFont = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
   if (url.origin === self.location.origin || isFont) {
     e.respondWith(
