@@ -1,5 +1,5 @@
 /* ============================================================
-   SIKLUSKU — mobile-first stylesheet (root: style.css)
+   SIKLUSKU v1.6.1 — mobile-first stylesheet (root: style.css)
    Base = mobile (≤479px) → 480 → 640 → 1024 (desktop sidebar)
    ============================================================ */
 
@@ -57,6 +57,7 @@ html[data-theme="dark"]{
 
 /* ---------- Reset & base ---------- */
 *{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
 html{font-size:15.5px;scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 html[data-font="s"]{font-size:14px}
 html[data-font="l"]{font-size:17.5px}
@@ -392,7 +393,11 @@ html.discreet [data-priv].peek{filter:none}
 /* ---------- Developer / Support / Report ---------- */
 .dev-card{margin-top:14px;background:linear-gradient(150deg,var(--violet-soft),var(--rose-soft) 78%);border:1.5px solid color-mix(in srgb,var(--violet) 26%,transparent);border-radius:18px;padding:15px}
 .dev-top{display:flex;align-items:center;gap:12px}
-.dev-logo{width:52px;height:52px;border-radius:16px;background:var(--grad-plum);color:#FFE3EE;display:grid;place-items:center;font-family:var(--font-disp);font-weight:700;font-size:1.3rem;letter-spacing:.02em;flex:none;box-shadow:var(--shadow)}
+.dev-logo{position:relative;width:52px;height:52px;border-radius:16px;background:var(--grad-plum);color:#FFE3EE;display:grid;place-items:center;font-family:var(--font-disp);font-weight:700;font-size:1.3rem;letter-spacing:.02em;flex:none;box-shadow:var(--shadow);overflow:hidden}
+.dev-logo .dev-logo-fb{line-height:1}
+.dev-logo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:5px;background:var(--surface);opacity:0;transition:opacity .25s}
+.dev-logo.ok img{opacity:1}
+.dev-logo.ok .dev-logo-fb{visibility:hidden}
 .dev-id{min-width:0;flex:1}
 .dev-name{display:block;font-family:var(--font-disp);font-size:1.2rem;font-weight:700;line-height:1.2;color:var(--ink)}
 .dev-link{display:inline-flex;align-items:center;gap:5px;font-size:.8rem;font-weight:700;text-decoration:none;color:var(--rose-deep)}
@@ -409,7 +414,7 @@ html.discreet [data-priv].peek{filter:none}
 .dev-contact .btn-icon{width:36px;height:36px;border-radius:11px}
 .support-hero{text-align:center}
 .qris-frame{position:relative;background:#fff;border:1.5px solid var(--line2);border-radius:20px;padding:14px;max-width:330px;margin:0 auto;box-shadow:var(--shadow);min-height:220px;display:grid;place-items:center}
-.qris-frame img{width:100%;height:auto;border-radius:12px;display:block}
+.qris-frame img{width:100%;height:auto;border-radius:12px}
 .qris-state{font-size:.84rem;color:var(--ink2);font-weight:600;padding:18px 8px;line-height:1.55}
 .qris-state.empty b{display:block;color:var(--ink);font-size:.95rem;margin-bottom:6px}
 .qris-badge{display:inline-flex;align-items:center;gap:6px;font-size:.7rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--berry);background:var(--rose-soft);padding:5px 11px;border-radius:99px;margin-bottom:12px}
