@@ -1,5 +1,5 @@
-/* Siklusku Service Worker — offline-first app shell */
-const VERSION = 'siklusku-v1.4.0';
+/* Siklusku Service Worker — offline-first app shell (root paths) */
+const VERSION = 'siklusku-v1.5.0';
 const SHELL = VERSION + '-shell';
 const RT = VERSION + '-rt';
 const PRECACHE = [
