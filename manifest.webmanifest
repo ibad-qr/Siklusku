@@ -1,7 +1,7 @@
 {
-  "name": "Siklusku — Pencatatan Siklus Haid",
+  "name": "Siklusku — Pencatatan Haid & Prediksi Siklus",
   "short_name": "Siklusku",
-  "description": "Catat haid, gejala & mood; prediksi siklus, masa subur dan ovulasi. Kalender Hijriah plus hari penting buatanmu sendiri. 100% privat di perangkatmu, bisa offline.",
+  "description": "Catat haid, gejala & mood; prediksi siklus, masa subur dan ovulasi, plus hari penting buatanmu sendiri. 100% privat di perangkatmu, bisa offline. Oleh IBDIGITAL ID.",
   "id": "/siklusku",
   "start_url": "/?source=pwa",
   "scope": "/",
@@ -22,6 +22,6 @@
     { "name": "Catat Haid Hari Ini", "short_name": "Catat Haid", "url": "/?action=quick-period", "icons": [{ "src": "icon.svg", "sizes": "any" }] },
     { "name": "Catatan Harian", "short_name": "Catatan", "url": "/?action=note-today", "icons": [{ "src": "icon.svg", "sizes": "any" }] },
     { "name": "Tambah Hari Penting", "short_name": "Hari Penting", "url": "/?action=add-event", "icons": [{ "src": "icon.svg", "sizes": "any" }] },
-    { "name": "Kalender", "url": "/?view=calendar", "icons": [{ "src": "icon.svg", "sizes": "any" }] }
+    { "name": "Support QRIS", "url": "/?action=support", "icons": [{ "src": "icon.svg", "sizes": "any" }] }
   ]
 }
