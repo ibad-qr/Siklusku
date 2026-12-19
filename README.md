@@ -1,7 +1,14 @@
-# 🌸 Siklusku — Pencatatan Haid, Prediksi Siklus & Hari Penting (PWA)
+# 🌸 Siklusku v1.6.0 — Pencatatan Haid, Prediksi Siklus & Hari Penting
 
 Mobile-first, rapi di semua perangkat, **privat 100%** (data hanya di browser),
 offline-first, siap dipasang di Android & iOS. **Siap deploy ke Vercel.**
+
+Dikembangkan oleh **IBDIGITAL ID** — https://www.ibdigital.web.id
+
+## Perubahan v1.6.0
+**1. Kalender Hijriah dihapus total.** Kalender sekarang murni Masehi — tidak ada lagi
+angka Hijriah di sel tanggal, sub-judul rentang bulan Hijriah, chip 🌙, sakelar di Pengaturan,
+mau
 
 ## Struktur file — semua di ROOT (tanpa folder)
 ├── index.html # markup
