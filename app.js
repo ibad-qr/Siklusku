@@ -37,7 +37,7 @@ const isDesk=()=>matchMedia('(min-width:1024px)').matches;
 const vibrate=()=>{try{if(S.haptics&&navigator.vibrate)navigator.vibrate(12)}catch(e){}};
 const isLocked=()=>$('#lockRoot').classList.contains('open');
 const LOGO='<img src="icon.svg" alt="" class="wel-logo">';
-const VER='1.6.2';
+const VER='1.6.3';
 
 /* ================= PENGEMBANG ================= */
 const DEV={name:'IBDIGITAL ID',site:'https://www.ibdigital.web.id',siteLabel:'www.ibdigital.web.id',email:'admin@ibdigital.web.id',logo:'logo.webp'};
