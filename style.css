@@ -125,7 +125,12 @@ h2{font-size:1.12rem}
 
 /* topbar */
 #topbar{position:fixed;top:0;left:0;right:0;z-index:60;height:calc(var(--top-h) + env(safe-area-inset-top));padding:env(safe-area-inset-top) 12px 0;display:flex;align-items:center;gap:8px;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
-.brand{display:flex;align-items:center;gap:9px;font-family:var(--font-disp);font-weight:700;font-size:1.12rem;color:var(--ink);white-space:nowrap;min-width:0}
+.brand{display:flex;align-items:center;gap:9px;min-width:0}
+.brand-txt{display:flex;flex-direction:column;justify-content:center;min-width:0;line-height:1}
+.brand-name{font-family:var(--font-disp);font-weight:700;font-size:1.12rem;color:var(--ink);white-space:nowrap;line-height:1.12}
+.brand-by{font-family:var(--font-body);font-size:.62rem;font-weight:600;letter-spacing:.02em;color:var(--ink2);text-decoration:none;white-space:nowrap;margin-top:2px;padding:1px 0;transition:color .18s}
+.brand-by b{font-weight:800;letter-spacing:.04em;color:var(--berry)}
+@media (hover:hover){.brand-by:hover{color:var(--rose-deep)}.brand-by:hover b{color:var(--rose-deep);text-decoration:underline}}
 #topbar .sp{flex:1}
 #dateChip{display:none}
 .chip-date{font-size:.74rem;font-weight:700;color:var(--ink2);background:var(--surface);border:1px solid var(--line);padding:5px 10px;border-radius:99px;white-space:nowrap}
@@ -711,7 +716,9 @@ html.rm *,html.rm *::before,html.rm *::after{animation:none!important;transition
   #bg i:nth-child(3){width:32vw;height:32vw}
 
   #sidebar{display:flex;flex-direction:column;position:fixed;left:0;top:0;bottom:0;width:var(--side-w);padding:24px 18px;background:color-mix(in srgb,var(--surface) 82%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-right:1px solid var(--line);z-index:60;overflow-y:auto}
-  #sidebar .brand{font-size:1.35rem;padding:0 6px;margin-bottom:4px}
+  #sidebar .brand{padding:0 6px;margin-bottom:4px}
+  #sidebar .brand-name{font-size:1.35rem}
+  #sidebar .brand-by{font-size:.66rem}
   #sidebar .hello{font-size:.82rem;color:var(--ink2);margin-bottom:18px;padding:0 6px}
   .side-nav{display:grid;gap:4px}
   .side-tab{display:flex;align-items:center;gap:12px;padding:12px 14px;min-height:46px;border-radius:14px;font-weight:700;font-size:.94rem;color:var(--ink2);transition:all .18s;text-align:left;position:relative}
